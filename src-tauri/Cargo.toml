@@ -1,6 +1,6 @@
 [package]
 name = "markdowner-desktop"
-version = "1.2653.0"
+version = "1.2653.1"
 description = "Markdowner desktop shell"
 edition = "2024"
 default-run = "markdowner-desktop"
