@@ -125,7 +125,7 @@ WYSIWYG에서 `[^label]` 뒤에 공백을 입력하면 참조로 변환됩니다
 
 ## 개발자 모드
 
-**Settings → Developer → Developer Mode**를 켜면 웹 인스펙터가 열리고 [React Grab](https://react-grab.com)이 활성화됩니다. 개발자 모드가 켜진 상태에서 `Opt+C`를 누르고 UI 요소를 클릭하면 React 컴포넌트와 소스 위치를 복사할 수 있습니다. React Grab 오버레이는 개발자 모드가 켜져 있을 때만 로드되며, 개발자 모드는 기본적으로 꺼져 있습니다. 인스펙터를 닫은 뒤에는 같은 섹션의 **Open DevTools**로 다시 열 수 있습니다.
+**Settings → Developer → Developer Mode**를 켜면 [React Grab](https://react-grab.com)이 활성화됩니다. 개발자 모드가 켜진 상태에서 `Opt+C`를 누르고 UI 요소를 클릭하면 React 컴포넌트와 소스 위치를 복사할 수 있습니다. React Grab 오버레이는 개발자 모드가 켜져 있을 때만 로드되며, 개발자 모드는 기본적으로 꺼져 있습니다. 웹 인스펙터는 자동으로 열리지 않으며, `Cmd+Opt+I`를 누르거나 같은 섹션의 **Open DevTools**를 클릭하면 열립니다.
 
 ## CLI 연동
 

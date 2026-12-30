@@ -128,7 +128,7 @@ MARKDOWNER_LIVE_AI_MODEL=upstage/solar-pro4 cargo test -p markdowner-desktop con
 
 ## Developer mode
 
-Turn on **Settings → Developer → Developer Mode** to open the web inspector and enable [React Grab](https://react-grab.com). With the mode on, press `Opt+C` and click a UI element to copy its React component and source location. The React Grab overlay is loaded only while developer mode is on, and developer mode is off by default. Use **Open DevTools** in the same section to reopen the inspector after closing it.
+Turn on **Settings → Developer → Developer Mode** to enable [React Grab](https://react-grab.com). With the mode on, press `Opt+C` and click a UI element to copy its React component and source location. The React Grab overlay is loaded only while developer mode is on, and developer mode is off by default. The web inspector does not open by itself: press `Cmd+Opt+I` or click **Open DevTools** in the same section.
 
 ## CLI Integration
 
