@@ -51,4 +51,8 @@ describe('isUpdateBannerVisible', () => {
   it('visible again when a newer version supersedes a stale dismissal', () => {
     expect(isUpdateBannerVisible(available, false, '0.260529.0')).toBe(true);
   });
+  it('visible for 1.2653.0 when 0.261119.1 was dismissed', () => {
+    const latest = { ...available, latestVersion: '1.2653.0' };
+    expect(isUpdateBannerVisible(latest, false, '0.261119.1')).toBe(true);
+  });
 });

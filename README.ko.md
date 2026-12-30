@@ -225,17 +225,24 @@ GitHub Release 게시까지 기본으로 진행합니다. 작업 중간에 체�
 [AGENTS.md](./AGENTS.md)에 명시되어 있습니다. 릴리스가 필요 없는 작업은
 "릴리스 없이 푸시"라고 명시하면 됩니다.
 
-Markdowner는 저장소 루트의 `VERSION` 파일을 사용하며, 날짜 기반 버전 형식은 다음과 같습니다.
+Markdowner는 저장소 루트의 `VERSION` 파일을 사용하며, 주 단위 버전 형식은 다음과 같습니다.
 
 ```text
-MAJOR.YYMMDD.PATCH
+{head}.{yearweek}.{patch}
 ```
 
-로컬에서 날짜/패치 버전을 갱신하려면:
+`yearweek`는 Asia/Seoul 시간 기준으로 ISO 주 연도의 마지막 두 자리와 두 자리 ISO 주 번호를
+이어 쓴 값이며, `patch`는 ISO 주가 바뀔 때마다 0부터 다시 시작합니다. 예를 들어 `1.2653.4`는
+head 1, 2026년 53주 차에 다섯 번째로 발급한 버전입니다. `.headver2`에는 head, 시간대,
+마지막으로 발급한 버전이 기록됩니다.
+
+로컬에서 다음 버전을 발급하려면:
 
 ```bash
 pnpm bump refresh
 ```
+
+head를 올려 버전을 발급하려면 `pnpm bump major`를 실행합니다.
 
 이 저장소에는 GitHub Actions 워크플로가 없고, GitHub 저장소 설정에서도 Actions를
 꺼 두었습니다. 릴리스는 로컬 Mac에서 빌드한 뒤 GitHub CLI로 명시적으로 배포합니다. 처음 배포하기 전에 한 번
@@ -251,7 +258,7 @@ gh auth login
 pnpm bump refresh --push
 ```
 
-이 명령은 `VERSION` 값을 `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `Cargo.lock`에 동기화하고, 해당 버전 파일을 커밋한 뒤 `main`으로 푸시합니다.
+이 명령은 `VERSION` 값을 `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `Cargo.lock`에 동기화하고, 해당 버전 파일과 `.headver2`를 커밋한 뒤 `main`으로 푸시합니다.
 
 게시 전 `docs/releases/v<VERSION>.md`에 이전 릴리스 이후의 추가·변경·수정사항을
 사용자 관점에서 요약하고 커밋합니다. 해당 사항이 없는 항목은 생략합니다.

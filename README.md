@@ -228,17 +228,25 @@ pushes, the agent publishes once from the completed task's final commit. See
 [AGENTS.md](./AGENTS.md) for the required workflow and authentication details.
 Explicitly request a push without a release to opt out for a task.
 
-Markdowner uses the repo-root `VERSION` file and date-based versions in the form:
+Markdowner uses the repo-root `VERSION` file and week-based versions in the form:
 
 ```text
-MAJOR.YYMMDD.PATCH
+{head}.{yearweek}.{patch}
 ```
 
-Refresh the date/patch version locally:
+`yearweek` is the last two digits of the ISO week-numbering year followed by the
+two-digit ISO week, in Asia/Seoul time, and `patch` restarts at 0 every ISO week.
+For example, `1.2653.4` is head 1, week 53 of 2026, and the fifth version issued
+that week. `.headver2` records the head, the time zone, and the last issued
+version.
+
+Issue the next version locally:
 
 ```bash
 pnpm bump refresh
 ```
+
+To raise the head and issue a version, run `pnpm bump major`.
 
 This repository has no GitHub Actions workflows, and Actions is turned off in
 its GitHub settings. Releases are built on a local Mac and published explicitly
@@ -255,7 +263,7 @@ Prepare and push a release bump from `main`:
 pnpm bump refresh --push
 ```
 
-That command syncs `VERSION` into `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`, commits those version files, and pushes to `main`.
+That command syncs `VERSION` into `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`, commits those version files with `.headver2`, and pushes to `main`.
 
 Before publishing, write and commit `docs/releases/v<VERSION>.md` with a concise
 summary of additions, changes, and fixes since the previous release. Empty

@@ -25,13 +25,16 @@ This applies to documentation and configuration changes too.
 2. Check the working tree, current branch, and upstream after fetching. Publish
    only from a clean `main` with `origin/main` parity of `0 0`.
 3. Run `pnpm bump refresh`, then `pnpm sync-version --check`. The version scheme
-   is `MAJOR.YYMMDD.PATCH`; do not hand-edit individual version copies.
+   is `{head}.{yearweek}.{patch}`: `yearweek` is the ISO week in Asia/Seoul
+   (`2653` is week 53 of 2026), and `patch` restarts at 0 every ISO week.
+   `scripts/headver2.sh` issues it and records it in `.headver2`; do not
+   hand-edit individual version copies. `pnpm bump major` raises `head`.
 4. Write `docs/releases/v<version>.md` with a concise, user-facing summary of
    additions, changes, and fixes since the previous published release. Review
    the actual diff and commits; describe the resulting behavior, omit empty
    categories, and call out compatibility changes only when present. Do not
    substitute a raw commit list or placeholders for the summary. Review and
-   explicitly stage this file alongside `VERSION`, `package.json`,
+   explicitly stage this file alongside `.headver2`, `VERSION`, `package.json`,
    `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`. Commit as
    `chore(release): v<version>`, push, and verify upstream parity again.
 5. On macOS, run `pnpm release:publish`. This runs `pnpm check` (version sync,

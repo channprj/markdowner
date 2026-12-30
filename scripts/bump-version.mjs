@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Bump the repo-root VERSION file using the project's date-based scheme
-// (MAJOR.YYMMDD.PATCH) and propagate it into package.json / tauri.conf.json /
-// Cargo.toml / Cargo.lock via syncVersion(). By default this only touches
-// files; pass --push to also commit those files and push to main. Building and
-// publishing remain explicit local steps through the release:* scripts.
+// Issue the next version ({head}.{yearweek}.{patch}) through scripts/headver2.sh,
+// write it to the repo-root VERSION file and propagate it into package.json /
+// tauri.conf.json / Cargo.toml / Cargo.lock via syncVersion(). By default this
+// only touches files; pass --push to also commit those files and push to main.
+// Building and publishing remain explicit local steps through the release:*
+// scripts.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,15 +16,14 @@ import { syncVersion } from './sync-version.mjs';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(scriptDir, '..');
 const versionFile = path.join(projectRoot, 'VERSION');
-
-const versionRe = /^(\d+)\.(\d+)\.(\d+)$/;
+const headverFile = path.join(projectRoot, '.headver2');
 
 function usage() {
   console.log(`Usage:
-  pnpm bump refresh          Set the date to today; patch resets to 0 on a new
-                             day, otherwise increments (e.g. 0.260528.2 -> 0.260606.0)
-  pnpm bump major            Bump the major number; date becomes today, patch
-                             resets to 0 (e.g. 0.260606.1 -> 1.260606.0)
+  pnpm bump refresh          Issue the next version; patch restarts at 0 every
+                             ISO week (e.g. 1.2653.1 -> 1.2701.0)
+  pnpm bump major            Raise head in .headver2 by one, then issue the next
+                             version (e.g. 1.2653.1 -> 2.2653.2)
 
 Options:
   --push                     After bumping, commit the version files and push to
@@ -32,37 +32,44 @@ Options:
                              pnpm release:publish separately.`);
 }
 
-// YYMMDD for the local date.
-function todayStamp(date = new Date()) {
-  const yy = String(date.getFullYear() % 100).padStart(2, '0');
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yy}${mm}${dd}`;
+// Versions order by head, then yearweek, then patch, as integers.
+function isLower(version, other) {
+  const [a, b] = [version, other].map((value) => value.split('.').map(Number));
+  const i = a.findIndex((part, index) => part !== b[index]);
+  return i !== -1 && a[i] < b[i];
 }
 
-// Pure: derive the next version string from the current one.
-function nextVersion(current, command, today = todayStamp()) {
-  const m = current.match(versionRe);
-  if (!m) {
-    throw new Error(`invalid VERSION "${current}" — expected MAJOR.YYMMDD.PATCH`);
+// A refused bump must not leave a raised head behind for a later refresh.
+function issueVersion(command, current) {
+  if (command !== 'refresh' && command !== 'major') {
+    throw new Error(`unknown command "${command}" — expected "refresh" or "major"`);
   }
-  const major = Number(m[1]);
-  const date = m[2];
-  const patch = Number(m[3]);
-
-  switch (command) {
-    case 'refresh':
-      return date === today ? `${major}.${date}.${patch + 1}` : `${major}.${today}.0`;
-    case 'major':
-      return `${major + 1}.${today}.0`;
-    default:
-      throw new Error(`unknown command "${command}" — expected "refresh" or "major"`);
+  const state = fs.readFileSync(headverFile, 'utf8');
+  // A .headver2 left behind by a commit or merge would issue a version that
+  // sorts below the released one, and installed apps would never be offered it.
+  const issued = state.match(/^version=(.+)$/m)?.[1];
+  if (issued && isLower(issued, current)) {
+    throw new Error(`.headver2 is at ${issued}, behind VERSION ${current}; correct head= and version= in .headver2 first`);
+  }
+  if (command === 'major') {
+    fs.writeFileSync(headverFile, state.replace(/^head=(\d+)$/m, (_, head) => `head=${Number(head) + 1}`));
+  }
+  try {
+    return execFileSync('sh', ['scripts/headver2.sh', 'bump'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch (err) {
+    if (command === 'major') fs.writeFileSync(headverFile, state);
+    throw err;
   }
 }
 
 // Files the version system owns; committed together so a release commit is
 // self-contained before the local build and publish steps run.
 const versionedFiles = [
+  '.headver2',
   'VERSION',
   'package.json',
   'src-tauri/tauri.conf.json',
@@ -92,7 +99,7 @@ function bumpVersion(command, { push = false } = {}) {
   }
 
   const current = fs.readFileSync(versionFile, 'utf8').trim();
-  const next = nextVersion(current, command);
+  const next = issueVersion(command, current);
   fs.writeFileSync(versionFile, `${next}\n`);
   console.log(`VERSION ${current} -> ${next}`);
   syncVersion();
