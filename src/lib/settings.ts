@@ -106,7 +106,7 @@ export interface Settings extends InlineStyleColorSettings {
   pdfPaperWidthMm: number;
   pdfPaperHeightMm: number;
   diagnosticsEnabled: boolean;
-  /** Opens web devtools and loads React Grab (Opt+C element picker). */
+  /** Loads React Grab (Opt+C element picker) and shows the Open DevTools button. */
   developerMode: boolean;
   showMinimap: boolean;
   tableDensity: 'compact' | 'normal';

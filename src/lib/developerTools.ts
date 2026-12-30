@@ -25,7 +25,10 @@ export function isReactGrabShortcut(event: KeyboardEvent): boolean {
   );
 }
 
-/** Keeps DevTools and React Grab in sync with Settings → Developer Mode. */
+/**
+ * Starts or stops React Grab with Settings → Developer Mode. This also runs on
+ * every launch, so it never opens DevTools; turning the mode off closes them.
+ */
 export async function applyDeveloperMode(enabled: boolean): Promise<void> {
   const current = ++generation;
 
@@ -39,12 +42,7 @@ export async function applyDeveloperMode(enabled: boolean): Promise<void> {
     return;
   }
 
-  try {
-    await setDevtoolsOpen(true);
-  } catch (error) {
-    console.error('Could not open DevTools:', error);
-  }
-  if (current !== generation || typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return;
 
   try {
     // react-grab initializes itself on import. Disable that pass so the first

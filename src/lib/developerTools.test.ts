@@ -64,10 +64,10 @@ describe('React Grab shortcut', () => {
 });
 
 describe('developer mode', () => {
-  it('opens DevTools and starts React Grab with the Opt+C trigger', async () => {
+  it('starts React Grab with the Opt+C trigger and leaves DevTools closed', async () => {
     await applyDeveloperMode(true);
 
-    expect(setDevtoolsOpenMock).toHaveBeenCalledWith(true);
+    expect(setDevtoolsOpenMock).not.toHaveBeenCalled();
     expect(initMock).toHaveBeenCalledWith(
       expect.objectContaining({
         activationMode: 'toggle',

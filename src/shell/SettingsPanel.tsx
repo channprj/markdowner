@@ -1369,7 +1369,7 @@ export function SettingsPanel({
               <Label htmlFor="developer-mode" className="flex flex-col items-start gap-1 text-left">
                 <span>Developer Mode</span>
                 <span className="text-xs font-normal leading-relaxed text-muted-foreground">
-                  Opens the web inspector and enables React Grab. Press Opt+C, then click an
+                  Enables React Grab and the Open DevTools button. Press Opt+C, then click an
                   element to copy its component and source context.
                 </span>
               </Label>
@@ -1388,7 +1388,7 @@ export function SettingsPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => void handleOpenDevTools()}
-                  title="Open the web inspector"
+                  title="Open the web inspector (Cmd+Opt+I)"
                 >
                   <Terminal className="size-3.5" aria-hidden="true" />
                   Open DevTools

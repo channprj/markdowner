@@ -250,7 +250,7 @@ pub struct Settings {
     pub pdf_paper_width_mm: f64,
     pub pdf_paper_height_mm: f64,
     pub diagnostics_enabled: bool,
-    /// Enables the web inspector and React Grab in developer builds.
+    /// Enables React Grab and the Open DevTools button in Settings.
     #[serde(deserialize_with = "deserialize_bool_or_false")]
     pub developer_mode: bool,
     pub show_minimap: bool,

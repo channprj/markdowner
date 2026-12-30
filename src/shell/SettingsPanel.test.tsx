@@ -287,7 +287,7 @@ describe('SettingsPanel update section', () => {
     );
   });
 
-  it('gates Developer Mode and reopens DevTools from Settings', () => {
+  it('gates Developer Mode and opens DevTools from Settings', () => {
     const onSettingsChange = vi.fn();
     renderPanel({
       settings: { ...DEFAULT_SETTINGS, developerMode: true },
