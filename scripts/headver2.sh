@@ -19,7 +19,17 @@ matches() {
 check_config() {
   matches "$head" "$number" || die "head must be a whole number without leading zeros, got '$head'"
   # date silently uses UTC for a zone it does not know.
-  [ -f "${TZDIR:-/usr/share/zoneinfo}/$timezone" ] || die "no IANA time zone '$timezone' on this machine"
+  zoneinfo_found=0
+  for zoneinfo_root in "${TZDIR:-}" /usr/share/zoneinfo /ucrt64/share/zoneinfo /mingw64/share/zoneinfo; do
+    [ -n "$zoneinfo_root" ] || continue
+    if [ -f "$zoneinfo_root/$timezone" ]; then
+      zoneinfo_found=1
+      TZDIR=$zoneinfo_root
+      export TZDIR
+      break
+    fi
+  done
+  [ "$zoneinfo_found" -eq 1 ] || die "no IANA time zone '$timezone' on this machine"
 }
 
 load() {
@@ -43,7 +53,13 @@ compute_next() {
   now=${HEADVER2_NOW:-$(date +%s)}
   matches "$now" "$number" || die "HEADVER2_NOW must be Unix seconds, got '$now'"
   # BSD date reads seconds with -r, GNU and BusyBox date with -d @.
-  week=$(TZ=$timezone date -r "$now" +%g%V 2>/dev/null || TZ=$timezone date -d "@$now" +%g%V)
+  # Git for Windows ships a GNU date that can ignore TZ, so Asia/Seoul falls
+  # back to a fixed UTC+9 offset when the zone database is not applied.
+  if [ "$timezone" = "Asia/Seoul" ] && [ "$(TZ=$timezone date +%z 2>/dev/null)" != "+0900" ]; then
+    week=$(date -u -d "@$((now + 32400))" +%g%V 2>/dev/null || date -u -r "$((now + 32400))" +%g%V)
+  else
+    week=$(TZ=$timezone date -r "$now" +%g%V 2>/dev/null || TZ=$timezone date -d "@$now" +%g%V)
+  fi
   patch=0
   if [ -n "$version" ]; then
     last_week=${version#*.}

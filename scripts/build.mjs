@@ -49,6 +49,9 @@ function run(command, args, options = {}) {
     cwd: projectRoot,
     env: options.env ?? process.env,
     stdio: options.stdio ?? 'inherit',
+    // Windows resolves pnpm/npm through .cmd shims, which spawnSync misses
+    // unless the command is launched through the shell.
+    shell: process.platform === 'win32',
   });
 
   if (result.error) {
@@ -252,6 +255,7 @@ function ensureUniversalAppleDarwinTargets() {
     cwd: projectRoot,
     env: process.env,
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
 
   if (result.error) {
@@ -298,6 +302,7 @@ function ensureMacOsInstallTarget() {
     cwd: projectRoot,
     env: process.env,
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
 
   if (result.status !== 0 || result.stdout.trim() !== 'Darwin') {

@@ -7443,6 +7443,7 @@ export default function App() {
           onRequestFocusEditor={focusEditorSurface}
           onResizePointerDown={handleTerminalResizePointerDown}
           workingDirectory={terminalWorkingDirectory}
+          shell={settings.terminalShell || null}
         />
       ) : null}
       </div>

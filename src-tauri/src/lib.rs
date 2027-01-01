@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, HashMap},
     env,
     io::{BufRead, BufReader, Read, Write},
-    os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -10,6 +9,8 @@ use std::{
     },
     time::Duration,
 };
+
+use cli_wait_ipc::{CliWaitStream, bind_cli_wait_listener, cli_wait_endpoint, connect_cli_wait};
 
 use base64::Engine as _;
 use markdowner_core::{
@@ -25,6 +26,7 @@ use tauri::{
 use shell_managed_block::ManagedShellBlock;
 
 mod ai;
+mod cli_wait_ipc;
 mod default_handler;
 mod diagnostics;
 mod export_file;
@@ -40,6 +42,10 @@ mod updater;
 mod web_export;
 mod workspace_search;
 mod window_sessions;
+#[cfg(windows)]
+mod windows_export;
+#[cfg(windows)]
+mod windows_integration;
 use window_sessions::DesktopAppState;
 
 const MENU_COMMAND_EVENT: &str = "markdowner://menu-command";
@@ -695,10 +701,17 @@ fn shell_config_path_for_shell(home_dir: &Path, shell: Option<&str>) -> PathBuf 
 }
 
 pub(crate) fn user_home_dir() -> Result<PathBuf, String> {
-    env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| !path.as_os_str().is_empty())
-        .ok_or_else(|| "Could not determine home directory for CLI launcher install".to_string())
+    #[cfg(windows)]
+    {
+        windows_integration::user_home_dir()
+    }
+    #[cfg(not(windows))]
+    {
+        env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|path| !path.as_os_str().is_empty())
+            .ok_or_else(|| "Could not determine home directory for CLI launcher install".to_string())
+    }
 }
 
 fn path_is_macos_app_executable(path: &Path) -> bool {
@@ -713,10 +726,29 @@ fn path_is_macos_app_executable(path: &Path) -> bool {
 }
 
 fn cli_launcher_executable_path() -> PathBuf {
-    env::current_exe()
-        .ok()
-        .filter(|path| path_is_macos_app_executable(path))
-        .unwrap_or_else(|| PathBuf::from(CLI_LAUNCHER_DEFAULT_EXECUTABLE))
+    #[cfg(windows)]
+    {
+        windows_integration::cli_launcher_executable_path()
+    }
+    #[cfg(not(windows))]
+    {
+        env::current_exe()
+            .ok()
+            .filter(|path| path_is_macos_app_executable(path))
+            .unwrap_or_else(|| PathBuf::from(CLI_LAUNCHER_DEFAULT_EXECUTABLE))
+    }
+}
+
+fn cli_binary_install_path() -> PathBuf {
+    #[cfg(windows)]
+    {
+        windows_integration::cli_binary_install_path()
+            .unwrap_or_else(|_| PathBuf::from("mdner.cmd"))
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from(CLI_BINARY_INSTALL_PATH)
+    }
 }
 
 fn double_quote_shell_value(value: &str) -> String {
@@ -860,47 +892,88 @@ fn install_cli_launcher() -> Result<CliLauncherInstallResult, String> {
 
 #[tauri::command]
 fn ctrl_g_launcher_status() -> Result<CtrlGLauncherStatus, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
-    let installed = ctrl_g_launcher_is_installed(&shell_config_path);
+    #[cfg(windows)]
+    {
+        let (shell_config_path, snippet, installed) = windows_integration::ctrl_g_status()?;
+        return Ok(CtrlGLauncherStatus {
+            shell_config_path: shell_config_path.display().to_string(),
+            snippet,
+            installed,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+        let installed = ctrl_g_launcher_is_installed(&shell_config_path);
 
-    Ok(CtrlGLauncherStatus {
-        shell_config_path: shell_config_path.display().to_string(),
-        snippet: CTRL_G_LAUNCHER_SNIPPET.to_string(),
-        installed,
-    })
+        Ok(CtrlGLauncherStatus {
+            shell_config_path: shell_config_path.display().to_string(),
+            snippet: CTRL_G_LAUNCHER_SNIPPET.to_string(),
+            installed,
+        })
+    }
 }
 
 #[tauri::command]
 fn install_ctrl_g_launcher() -> Result<CtrlGLauncherActionResult, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
-    let managed_block = ctrl_g_launcher_managed_block(CTRL_G_LAUNCHER_SNIPPET);
+    #[cfg(windows)]
+    {
+        let (shell_config_path, already_done) = windows_integration::install_ctrl_g()?;
+        return Ok(CtrlGLauncherActionResult {
+            shell_config_path: shell_config_path.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+        let managed_block = ctrl_g_launcher_managed_block(CTRL_G_LAUNCHER_SNIPPET);
 
-    install_ctrl_g_launcher_block(&shell_config_path, &managed_block)
+        install_ctrl_g_launcher_block(&shell_config_path, &managed_block)
+    }
 }
 
 #[tauri::command]
 fn uninstall_ctrl_g_launcher() -> Result<CtrlGLauncherActionResult, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+    #[cfg(windows)]
+    {
+        let (shell_config_path, already_done) = windows_integration::uninstall_ctrl_g()?;
+        return Ok(CtrlGLauncherActionResult {
+            shell_config_path: shell_config_path.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
 
-    uninstall_ctrl_g_launcher_block(&shell_config_path)
+        uninstall_ctrl_g_launcher_block(&shell_config_path)
+    }
 }
 
 fn cli_binary_wrapper_script_for_target(target_executable: &Path) -> String {
-    // A tiny POSIX wrapper that forwards all arguments to the app's CLI
-    // binary. The tag comment lets uninstall recognise scripts we own and
-    // avoid clobbering an unrelated /usr/local/bin/mdner that the user (or
-    // a package manager) might have placed there.
-    format!(
-        "#!/bin/sh\n{tag}\nexec \"{target}\" \"$@\"\n",
-        tag = CLI_BINARY_SCRIPT_TAG,
-        target = double_quote_shell_value(&target_executable.to_string_lossy()),
-    )
+    // A tiny wrapper that forwards all arguments to the app's CLI binary.
+    // The tag comment lets uninstall recognise scripts we own and avoid
+    // clobbering an unrelated mdner that the user (or a package manager)
+    // might have placed there.
+    #[cfg(windows)]
+    {
+        windows_integration::wrapper_script(target_executable)
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "#!/bin/sh\n{tag}\nexec \"{target}\" \"$@\"\n",
+            tag = CLI_BINARY_SCRIPT_TAG,
+            target = double_quote_shell_value(&target_executable.to_string_lossy()),
+        )
+    }
 }
 
 fn path_value_contains_dir(raw_path: &std::ffi::OsStr, dir: &Path) -> bool {
@@ -1160,7 +1233,7 @@ fn chrono_nanos_or_zero() -> u128 {
 
 #[tauri::command]
 fn cli_binary_status() -> Result<CliBinaryStatus, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
+    let install_path = cli_binary_install_path();
     let target = cli_launcher_executable_path();
     Ok(CliBinaryStatus {
         installed: install_path.exists() && cli_binary_install_is_ours(&install_path),
@@ -1172,16 +1245,40 @@ fn cli_binary_status() -> Result<CliBinaryStatus, String> {
 
 #[tauri::command]
 fn install_cli_binary() -> Result<CliBinaryActionResult, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
     let target = cli_launcher_executable_path();
-    install_cli_binary_at(&install_path, &target)
+    #[cfg(windows)]
+    {
+        let (install_path, already_done) = windows_integration::install_cli_binary(&target)?;
+        return Ok(CliBinaryActionResult {
+            install_path: install_path.display().to_string(),
+            target_executable: target.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let install_path = cli_binary_install_path();
+        install_cli_binary_at(&install_path, &target)
+    }
 }
 
 #[tauri::command]
 fn uninstall_cli_binary() -> Result<CliBinaryActionResult, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
     let target = cli_launcher_executable_path();
-    uninstall_cli_binary_at(&install_path, &target)
+    #[cfg(windows)]
+    {
+        let (install_path, already_done) = windows_integration::uninstall_cli_binary()?;
+        return Ok(CliBinaryActionResult {
+            install_path: install_path.display().to_string(),
+            target_executable: target.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let install_path = cli_binary_install_path();
+        uninstall_cli_binary_at(&install_path, &target)
+    }
 }
 
 fn load_desktop_settings(
@@ -1461,10 +1558,8 @@ where
 // crashed). Cold starts spawn the GUI detached first, then connect.
 // ---------------------------------------------------------------------------
 
-const CLI_WAIT_SOCKET_FILE: &str = "dev.chann.markdowner.cli-wait.sock";
-
 /// Open streams blocked on `--wait`, keyed by the canonical document path.
-struct PendingCliWaits(Mutex<HashMap<String, Vec<UnixStream>>>);
+struct PendingCliWaits(Mutex<HashMap<String, Vec<CliWaitStream>>>);
 
 const EXTERNAL_OPEN_REQUESTED_EVENT: &str = "markdowner://external-open-requested";
 
@@ -1546,7 +1641,7 @@ fn take_pending_external_opens(
 }
 
 fn cli_wait_socket_path() -> PathBuf {
-    env::temp_dir().join(CLI_WAIT_SOCKET_FILE)
+    cli_wait_endpoint()
 }
 
 /// Canonical key for a waited-on path. macOS aliases like `/tmp` →
@@ -1572,8 +1667,8 @@ fn parse_cli_wait_invocation<I: Iterator<Item = String>>(args: I) -> Option<Stri
     if wait { paths.into_iter().next() } else { None }
 }
 
-fn connect_cli_wait_socket(socket_path: &Path) -> Option<UnixStream> {
-    if let Ok(stream) = UnixStream::connect(socket_path) {
+fn connect_cli_wait_socket(socket_path: &Path) -> Option<CliWaitStream> {
+    if let Some(stream) = connect_cli_wait(socket_path) {
         return Some(stream);
     }
     // Cold start: spawn the GUI detached (no args — the path travels over
@@ -1587,7 +1682,7 @@ fn connect_cli_wait_socket(socket_path: &Path) -> Option<UnixStream> {
     }
     for _ in 0..50 {
         std::thread::sleep(Duration::from_millis(200));
-        if let Ok(stream) = UnixStream::connect(socket_path) {
+        if let Some(stream) = connect_cli_wait(socket_path) {
             return Some(stream);
         }
     }
@@ -1614,24 +1709,21 @@ fn run_cli_wait_client(raw_path: &str, cwd: Option<&Path>) -> i32 {
 
 fn spawn_cli_wait_listener(app_handle: AppHandle) {
     let socket_path = cli_wait_socket_path();
-    let _ = std::fs::remove_file(&socket_path);
-    let listener = match UnixListener::bind(&socket_path) {
+    let listener = match bind_cli_wait_listener(&socket_path) {
         Ok(listener) => listener,
         Err(error) => {
             eprintln!("markdowner: could not bind the CLI wait socket: {error}");
             return;
         }
     };
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let handle = app_handle.clone();
-            std::thread::spawn(move || handle_cli_wait_connection(handle, stream));
-        }
+    std::thread::spawn(move || loop {
+        let Ok(stream) = listener.accept() else { continue };
+        let handle = app_handle.clone();
+        std::thread::spawn(move || handle_cli_wait_connection(handle, stream));
     });
 }
 
-fn handle_cli_wait_connection(app_handle: AppHandle, stream: UnixStream) {
+fn handle_cli_wait_connection(app_handle: AppHandle, stream: CliWaitStream) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let mut line = String::new();
@@ -1671,7 +1763,7 @@ fn complete_cli_wait(path: String, pending: State<'_, PendingCliWaits>) {
     {
         for mut stream in streams {
             let _ = stream.write_all(b"done\n");
-            let _ = stream.shutdown(std::net::Shutdown::Both);
+            let _ = stream.shutdown_both();
         }
     }
 }
@@ -2695,6 +2787,7 @@ pub fn run() {
             if let tauri::RunEvent::Ready = &event {
                 focus_main_window(app_handle);
             }
+            #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &event {
                 let paths = urls
                     .iter()
@@ -2969,12 +3062,24 @@ mod tests {
 
     #[test]
     fn path_value_contains_dir_matches_exact_entries_only() {
+        #[cfg(windows)]
+        let raw = std::ffi::OsString::from(r"C:\Windows;C:\Markdowner\bin;C:\Tools");
+        #[cfg(not(windows))]
         let raw = std::ffi::OsString::from("/usr/bin:/usr/local/bin:/opt/homebrew/bin");
 
-        assert!(path_value_contains_dir(&raw, Path::new("/usr/local/bin")));
-        // Prefixes and unrelated entries must not match.
-        assert!(!path_value_contains_dir(&raw, Path::new("/usr/local")));
-        assert!(!path_value_contains_dir(&raw, Path::new("/usr/local/bin2")));
+        #[cfg(windows)]
+        {
+            assert!(path_value_contains_dir(&raw, Path::new(r"C:\Markdowner\bin")));
+            assert!(!path_value_contains_dir(&raw, Path::new(r"C:\Markdowner")));
+            assert!(!path_value_contains_dir(&raw, Path::new(r"C:\Markdowner\bin2")));
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(path_value_contains_dir(&raw, Path::new("/usr/local/bin")));
+            // Prefixes and unrelated entries must not match.
+            assert!(!path_value_contains_dir(&raw, Path::new("/usr/local")));
+            assert!(!path_value_contains_dir(&raw, Path::new("/usr/local/bin2")));
+        }
     }
 
     #[test]
@@ -3042,11 +3147,19 @@ mod tests {
             "/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop",
         ));
 
-        assert!(script.starts_with("#!/bin/sh\n"));
         assert!(script.contains(CLI_BINARY_SCRIPT_TAG));
-        assert!(script.contains(
-            "exec \"/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop\" \"$@\""
-        ));
+        #[cfg(windows)]
+        {
+            assert!(script.starts_with("@echo off"));
+            assert!(script.contains("markdowner-desktop"));
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(script.starts_with("#!/bin/sh\n"));
+            assert!(script.contains(
+                "exec \"/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop\" \"$@\""
+            ));
+        }
     }
 
     #[test]

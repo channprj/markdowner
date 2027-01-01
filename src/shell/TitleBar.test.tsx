@@ -30,8 +30,11 @@ describe('TitleBar', () => {
     const dragRegions = container.querySelectorAll('[data-tauri-drag-region]');
 
     expect(titlebar).toHaveClass('h-[35px]');
-    expect(dragRegions).toHaveLength(2);
-    expect(dragRegions[0]).toHaveClass('w-20');
+    const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    expect(dragRegions).toHaveLength(apple ? 2 : 1);
+    if (apple) {
+      expect(dragRegions[0]).toHaveClass('w-20');
+    }
     expect(screen.getByTestId('app-titlebar-drag-region')).toHaveClass('flex-1');
     expect(within(titlebar).getByRole('button', { name: /^app menu$/i })).toBeInTheDocument();
   });
@@ -41,8 +44,10 @@ describe('TitleBar', () => {
     const dragRegions = container.querySelectorAll('[data-tauri-drag-region]');
 
     fireEvent.pointerDown(dragRegions[0], { button: 0 });
-    fireEvent.pointerDown(dragRegions[1], { button: 0 });
+    if (dragRegions[1]) {
+      fireEvent.pointerDown(dragRegions[1], { button: 0 });
+    }
 
-    expect(onStartWindowDrag).toHaveBeenCalledTimes(2);
+    expect(onStartWindowDrag).toHaveBeenCalledTimes(dragRegions.length);
   });
 });

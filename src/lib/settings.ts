@@ -118,6 +118,7 @@ export interface Settings extends InlineStyleColorSettings {
   terminalFontSize: number;
   terminalDefaultPath: string;
   terminalStartLocation: TerminalStartLocation;
+  terminalShell: string;
   updateCheckEnabled: boolean;
   lastUpdateCheckAt: number | null;
   dismissedUpdateVersion: string | null;
@@ -282,6 +283,7 @@ export const DEFAULT_SETTINGS: Settings = {
   terminalFontSize: 13,
   terminalDefaultPath: '',
   terminalStartLocation: 'document',
+  terminalShell: '',
   updateCheckEnabled: true,
   lastUpdateCheckAt: null,
   dismissedUpdateVersion: null,
@@ -580,6 +582,11 @@ function normalizeSettings(value: Partial<Settings> | null | undefined): {
   merged.terminalStartLocation = normalizeTerminalStartLocation(
     merged.terminalStartLocation,
   );
+  if (typeof merged.terminalShell !== 'string') {
+    merged.terminalShell = DEFAULT_SETTINGS.terminalShell;
+  } else {
+    merged.terminalShell = merged.terminalShell.trim();
+  }
   if (typeof merged.updateCheckEnabled !== 'boolean') {
     merged.updateCheckEnabled = DEFAULT_SETTINGS.updateCheckEnabled;
   }

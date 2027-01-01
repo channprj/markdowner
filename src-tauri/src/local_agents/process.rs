@@ -1315,7 +1315,14 @@ fn run_temp_cleanup_job(
         job.activity.mark_succeeded();
         Ok(())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let root_path = windows_handle_path(&job.root).map_err(|_| temp_cleanup_error())?;
+        fs::remove_dir_all(&root_path).map_err(|_| temp_cleanup_error())?;
+        job.activity.mark_succeeded();
+        return Ok(());
+    }
+    #[cfg(all(not(unix), not(windows)))]
     {
         let _ = job;
         Err(temp_cleanup_error())
@@ -2015,12 +2022,60 @@ fn open_owned_directory(path: &Path) -> Result<File, LocalAgentError> {
     options.read(true);
     #[cfg(unix)]
     options.custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
     options.open(path).map_err(|_| {
         LocalAgentError::run(
             "invalid_temp_directory",
             "The local agent temporary directory is invalid.",
         )
     })
+}
+
+#[cfg(windows)]
+fn windows_handle_path(handle: &File) -> Result<PathBuf, LocalAgentError> {
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFinalPathNameByHandleW, FILE_NAME_NORMALIZED, VOLUME_NAME_DOS,
+    };
+
+    let mut buffer = vec![0u16; 512];
+    let written = unsafe {
+        GetFinalPathNameByHandleW(
+            handle.as_raw_handle(),
+            buffer.as_mut_ptr(),
+            buffer.len() as u32,
+            FILE_NAME_NORMALIZED | VOLUME_NAME_DOS,
+        )
+    };
+    if written == 0 {
+        return Err(identity_error(FileRole::OwnedDirectory));
+    }
+    if written as usize >= buffer.len() {
+        buffer.resize(written as usize + 1, 0);
+        let written = unsafe {
+            GetFinalPathNameByHandleW(
+                handle.as_raw_handle(),
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+                FILE_NAME_NORMALIZED | VOLUME_NAME_DOS,
+            )
+        };
+        if written == 0 {
+            return Err(identity_error(FileRole::OwnedDirectory));
+        }
+    }
+    let end = buffer.iter().position(|unit| *unit == 0).unwrap_or(buffer.len());
+    let mut path = String::from_utf16_lossy(&buffer[..end]);
+    if let Some(stripped) = path.strip_prefix(r"\\?\") {
+        path = stripped.to_string();
+    }
+    Ok(PathBuf::from(path))
 }
 
 fn open_owned_directory_at(parent: &File, name: &OsStr) -> Result<File, LocalAgentError> {
@@ -2040,7 +2095,12 @@ fn open_owned_directory_at(parent: &File, name: &OsStr) -> Result<File, LocalAge
         }
         Ok(unsafe { File::from_raw_fd(fd) })
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let path = windows_handle_path(parent)?.join(name);
+        return open_owned_directory(&path);
+    }
+    #[cfg(all(not(unix), not(windows)))]
     {
         let _ = (parent, name);
         Err(identity_error(FileRole::OwnedDirectory))
@@ -2069,7 +2129,17 @@ fn create_owned_file_at(parent: &File, name: &OsStr) -> Result<File, LocalAgentE
         }
         Ok(file)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let path = windows_handle_path(parent)?.join(name);
+        return OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|_| identity_error(FileRole::OwnedFile));
+    }
+    #[cfg(all(not(unix), not(windows)))]
     {
         let _ = (parent, name);
         Err(identity_error(FileRole::OwnedFile))
@@ -2134,7 +2204,20 @@ fn verify_root_entries_exact<'a>(
         }
         result
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let root_path = windows_handle_path(root)?;
+        let mut actual = BTreeSet::new();
+        for entry in fs::read_dir(&root_path).map_err(|_| identity_error(FileRole::OwnedDirectory))?
+        {
+            let entry = entry.map_err(|_| identity_error(FileRole::OwnedDirectory))?;
+            actual.insert(entry.file_name());
+        }
+        return (actual == expected)
+            .then_some(())
+            .ok_or_else(|| identity_error(FileRole::OwnedDirectory));
+    }
+    #[cfg(all(not(unix), not(windows)))]
     {
         let _ = (root, expected);
         Err(identity_error(FileRole::OwnedDirectory))
@@ -3598,7 +3681,7 @@ fn io_error() -> LocalAgentError {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::{
         collections::BTreeMap,

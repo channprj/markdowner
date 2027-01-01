@@ -11,11 +11,13 @@ export function TitleBar({ menu, onStartWindowDrag }: TitleBarProps) {
       data-testid="app-titlebar"
       className="flex h-[35px] shrink-0 items-center border-b border-border/60 bg-background"
     >
-      <div
-        data-tauri-drag-region
-        className="h-full w-20 shrink-0"
-        onPointerDown={onStartWindowDrag}
-      />
+      {typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? (
+        <div
+          data-tauri-drag-region
+          className="h-full w-20 shrink-0"
+          onPointerDown={onStartWindowDrag}
+        />
+      ) : null}
       <div
         data-tauri-drag-region
         data-testid="app-titlebar-drag-region"

@@ -11,8 +11,9 @@ export function Header({ title = 'Markdowner', titleTooltip, leftContent, rightC
   return (
     <header data-tauri-drag-region className="flex items-center justify-between px-4 border-b border-border bg-background select-none h-12 shrink-0">
       <div className="flex flex-1 items-center gap-2 min-w-0">
-        {/* Custom Window Controls spacer for macOS */}
-        <div className="w-16 shrink-0" />
+        {typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? (
+          <div className="w-16 shrink-0" />
+        ) : null}
         {leftContent}
       </div>
       <div

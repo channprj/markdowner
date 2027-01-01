@@ -6,7 +6,7 @@ import {
   type Settings,
 } from '@/lib/settings';
 import { EDITOR_MODE_OPTIONS } from '@/lib/shellDisplay';
-import { formatKeyBinding, resolveShellBindings } from '@/lib/keymap';
+import { formatFixedShortcutKeys, formatKeyBinding, resolveShellBindings } from '@/lib/keymap';
 import type { CommandPaletteCommand } from './CommandPalette';
 
 export type CommandPaletteActions = {
@@ -502,5 +502,9 @@ export function buildCommandPaletteCommands(
       label: 'Import CSS Theme…',
       run: actions.importTheme,
     },
-  ];
+  ].map((command) =>
+    command.shortcut
+      ? { ...command, shortcut: formatFixedShortcutKeys(command.shortcut) }
+      : command,
+  );
 }

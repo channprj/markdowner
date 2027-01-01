@@ -572,7 +572,7 @@ export function SettingsPanel({
             </span>
           </div>
           <p className="text-sm text-muted-foreground">
-            Make Markdowner the app Finder opens when you double-click{' '}
+            Make Markdowner the app {/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? 'Finder' : 'File Explorer'} opens when you double-click{' '}
             <code className="font-mono text-xs">.md</code> and{' '}
             <code className="font-mono text-xs">.markdown</code> files.
           </p>
@@ -619,7 +619,7 @@ export function SettingsPanel({
           </div>
           {defaultMdHandler?.supported === false ? (
             <p className="text-xs text-muted-foreground">
-              Default app registration is available in the installed macOS app.
+              Default app registration is available in the installed desktop app.
             </p>
           ) : null}
           <p
@@ -651,8 +651,9 @@ export function SettingsPanel({
             <code className="font-mono text-xs">{cliBinary.installPath}</code> so you can run{' '}
             <code className="font-mono text-xs">mdner README.md</code> or{' '}
             <code className="font-mono text-xs">mdner project-folder</code> from the terminal.
-            Writing to <code className="font-mono text-xs">/usr/local/bin</code> usually requires an
-            administrator password.
+            {/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+              ? ' Writing to /usr/local/bin usually requires an administrator password.'
+              : ' The installer also adds that folder to your user PATH.'}
           </p>
           <div
             data-testid="settings-cli-binary-path"
@@ -696,9 +697,9 @@ export function SettingsPanel({
           </div>
           {!cliBinary.inPath ? (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              Heads up: <code className="font-mono">/usr/local/bin</code> doesn't appear in your{' '}
-              <code className="font-mono">PATH</code>. Add it to your shell rc to use{' '}
-              <code className="font-mono">mdner</code> directly.
+              Heads up: <code className="font-mono">{cliBinary.installPath}</code> doesn't appear in your{' '}
+              <code className="font-mono">PATH</code>. Open a new terminal after installing, or add
+              the folder to PATH to use <code className="font-mono">mdner</code> directly.
             </p>
           ) : null}
           <p
@@ -1553,6 +1554,28 @@ export function SettingsPanel({
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
+
+          {typeof navigator !== 'undefined' && !/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? (
+            <div className={inputFieldClass}>
+              <Label htmlFor="terminal-shell" className="flex flex-col items-start gap-0.5 text-left text-sm">
+                <span>Terminal Shell</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  PowerShell, Command Prompt, or Git Bash
+                </span>
+              </Label>
+              <select
+                id="terminal-shell"
+                aria-label="Terminal Shell"
+                className={inputControlClass}
+                value={settings.terminalShell || 'powershell'}
+                onChange={(event) => handleSettingChange('terminalShell', event.target.value)}
+              >
+                <option value="powershell">PowerShell</option>
+                <option value="cmd">Command Prompt</option>
+                <option value="git-bash">Git Bash</option>
+              </select>
+            </div>
+          ) : null}
 
           <div className={inputFieldClass}>
             <Label htmlFor="terminal-default-path" className="flex flex-col items-start gap-0.5 text-left text-sm">

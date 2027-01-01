@@ -1092,7 +1092,9 @@ fn discover_all_with_runner_and_paths(
 ) -> Vec<LocalAgentStatus> {
     let paths = current_search_path_directories_with_runner(runner);
     let environment_path = env::join_paths(&paths).unwrap_or_default();
-    let home = env::var_os("HOME").map(PathBuf::from);
+    let home = env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
     thread::scope(|scope| {
         let probes = LocalAgentKind::ALL.map(|kind| {
             let manual_path = match kind {
@@ -1161,7 +1163,9 @@ fn resolve_compatible_agent_with_runner_and_proof(
     ensure_probe_active(cancellation, deadline)?;
     let paths = current_search_path_directories_with_runner(runner);
     let environment_path = env::join_paths(&paths).map_err(|_| LocalAgentError::ProbeFailed)?;
-    let home = env::var_os("HOME").map(PathBuf::from);
+    let home = env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
     resolve_compatible_from_paths_with_runner_and_proof(
         kind,
         manual_path,
@@ -1252,7 +1256,9 @@ fn prove_compatible_resolved_agent(
 
 fn current_search_path_directories_with_runner(runner: &impl ProbeRunner) -> Vec<PathBuf> {
     let gui_path = env::var_os("PATH");
-    let home = env::var_os("HOME").map(PathBuf::from);
+    let home = env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
     let shell = env::var_os("SHELL").unwrap_or_else(|| OsString::from("/bin/sh"));
     let login_path = login_shell_path_value_with_runner(Path::new(&shell), runner).ok();
     let paths =
@@ -1404,13 +1410,24 @@ fn normalized_environment_path(path: &OsStr) -> Result<OsString, LocalAgentError
         .ok_or(LocalAgentError::ProbeFailed)
 }
 
+fn executable_candidates(directory: &Path, basename: &str) -> Vec<PathBuf> {
+    let mut candidates = vec![directory.join(basename)];
+    #[cfg(windows)]
+    {
+        for extension in ["exe", "cmd", "bat", "com"] {
+            candidates.push(directory.join(format!("{basename}.{extension}")));
+        }
+    }
+    candidates
+}
+
 fn resolve_all_from_paths(kind: LocalAgentKind, paths: &[PathBuf]) -> Vec<ResolvedAgent> {
     let basename = kind.executable_basename();
     let mut seen = HashSet::new();
     paths
         .iter()
-        .filter_map(|directory| {
-            let candidate = directory.join(basename);
+        .flat_map(|directory| executable_candidates(directory, basename))
+        .filter_map(|candidate| {
             if !is_executable_file(&candidate) {
                 return None;
             }
@@ -2089,7 +2106,7 @@ fn permission_rule_is_denied(rule: &Value) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::{
         collections::BTreeMap,

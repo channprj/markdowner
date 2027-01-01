@@ -30,9 +30,10 @@ describe('ShortcutsDialog keymap', () => {
 
     const table = screen.getByTestId('keymap-table');
     expect(within(table).getByText('Toggle Sidebar')).toBeInTheDocument();
-    expect(within(table).getByText('⌘⇧B')).toBeInTheDocument();
+    const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    expect(within(table).getByText(apple ? '⌘⇧B' : 'Ctrl+Shift+B')).toBeInTheDocument();
     // Overridden binding shows instead of the default ⌘N.
-    expect(within(rowFor('New file')).getByText('⌘⇧X')).toBeInTheDocument();
+    expect(within(rowFor('New file')).getByText(apple ? '⌘⇧X' : 'Ctrl+Shift+X')).toBeInTheDocument();
     // Fixed rows render without an edit affordance.
     expect(
       within(rowFor('WYSIWYG mode')).queryByRole('button', { name: /edit shortcut/i }),

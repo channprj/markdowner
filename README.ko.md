@@ -8,7 +8,7 @@
   <a href="https://github.com/channprj/markdowner/releases/latest"><img alt="최신 버전" src="https://img.shields.io/github/v/release/channprj/markdowner?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84"></a>
   <a href="https://github.com/channprj/markdowner/releases"><img alt="누적 다운로드" src="https://img.shields.io/github/downloads/channprj/markdowner/total?label=%EB%88%84%EC%A0%81%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C"></a>
   <a href="./LICENSE"><img alt="라이선스: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
-  <img alt="플랫폼" src="https://img.shields.io/badge/platform-macOS-111111">
+  <img alt="플랫폼" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-111111">
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="./README.md">English README</a>
 </p>
 
-Markdowner는 macOS용 로컬 파일 중심 Markdown 에디터입니다. 깔끔한 글쓰기 화면은 필요하지만, `.md` 파일이라는 단순하고 투명한 형식은 포기하고 싶지 않은 사람을 위해 만들고 있습니다. WYSIWYG 편집, 소스 편집, 워크스페이스 탐색, 그리고 Markdown을 기준 형식으로 유지하는 Rust 문서 코어를 함께 제공합니다.
+Markdowner는 macOS와 Windows용 로컬 파일 중심 Markdown 에디터입니다. 깔끔한 글쓰기 화면은 필요하지만, `.md` 파일이라는 단순하고 투명한 형식은 포기하고 싶지 않은 사람을 위해 만들고 있습니다. WYSIWYG 편집, 소스 편집, 워크스페이스 탐색, 그리고 Markdown을 기준 형식으로 유지하는 Rust 문서 코어를 함께 제공합니다.
 
 또한 Markdowner는 코딩 에이전트나 커맨드라인 도구가 사람에게 편집을 맡겨야 할 때 열 수 있는 에디터로도 잘 동작하도록 설계되어 있습니다. 버퍼를 다듬거나, 노트를 검토하거나, 커밋 메시지를 마무리하는 흐름에 자연스럽게 붙일 수 있습니다.
 
@@ -37,7 +37,7 @@ Markdowner는 macOS용 로컬 파일 중심 Markdown 에디터입니다. 깔끔�
 
 ## 설치
 
-Markdowner는 현재 macOS용으로 배포됩니다.
+Markdowner는 현재 macOS용으로 배포됩니다. Windows 빌드와 설치 방법은 [docs/windows.md](./docs/windows.md)를 참고하세요.
 
 최신 DMG는 아래에서 받을 수 있습니다.
 
@@ -154,6 +154,7 @@ Markdowner는 Tauri v2, React 19, Vite, TypeScript, Tiptap, CodeMirror 6, Tailwi
 - pnpm 10 이상
 - Rust stable
 - macOS의 Xcode Command Line Tools
+- Windows의 Visual Studio Build Tools C++ 워크로드와 WebView2
 
 의존성 설치:
 
@@ -300,7 +301,7 @@ Markdowner는 현재 macOS 데스크톱 Markdown 에디터로 사용할 수 있�
 아직 예정된 작업:
 
 - Developer ID 서명과 notarization
-- Windows 빌드, 테스트, 릴리스 검증
+- Windows 릴리스 게시 (로컬 Windows 빌드와 설치 파일은 [docs/windows.md](./docs/windows.md)에 정리되어 있습니다)
 - 더 풍부한 이미지 자산 관리 흐름
 - 자동화된 데스크톱 E2E, 스크린샷 회귀 테스트, 접근성 검증
 

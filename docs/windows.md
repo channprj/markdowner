@@ -1,0 +1,63 @@
+# Windows
+
+Markdowner runs on Windows 11 as a Tauri desktop app. The document core, WYSIWYG / source / split editing, workspace navigation, export preview, and session restore are the same as on macOS. Platform-specific pieces use Windows equivalents.
+
+## Requirements
+
+- Windows 11
+- Node.js 22+
+- pnpm 10+
+- Rust stable with the MSVC toolchain
+- Visual Studio Build Tools with the C++ workload
+- Microsoft Edge WebView2 Runtime
+
+## Development
+
+```powershell
+pnpm install
+pnpm tauri dev
+```
+
+The Vite dev server stays on `http://127.0.0.1:14238`.
+
+## Build and installer
+
+```powershell
+pnpm build
+pnpm tauri build
+```
+
+`tauri build` writes NSIS and MSI installers under `src-tauri/target/release/bundle/`.
+
+The Windows bundle uses the native title bar. The in-app title bar still hosts the application menu.
+
+## Terminal
+
+The built-in terminal uses ConPTY. In **Settings**, choose PowerShell, Command Prompt, or Git Bash. PowerShell is the default when the setting is empty.
+
+## CLI and editor integration
+
+**Settings → CLI Binary (mdner)** installs:
+
+- `%LOCALAPPDATA%\Markdowner\bin\mdner.cmd` for Command Prompt and PowerShell
+- `%LOCALAPPDATA%\Markdowner\bin\mdner` for Git Bash
+
+The same action adds that folder to the user `PATH`. Open a new terminal after installing.
+
+**Settings → Ctrl+G Shell Shortcut** sets the user `EDITOR` and `VISUAL` environment variables to `mdner --wait`, and writes matching snippets to the PowerShell profile and Git Bash `.bashrc`.
+
+`mdner --wait` uses a named pipe so tools such as `git commit` can wait until the Markdowner tab closes.
+
+## Credentials, default app, and updates
+
+- OpenRouter keys are stored in Windows Credential Manager.
+- Default `.md` registration writes a per-user ProgID and opens Windows Default Apps settings. Windows requires the user to confirm the default app.
+- Update checks look for a Windows `.exe` or `.msi` asset on the GitHub release. Until a Windows installer is published, the banner can still open the release page.
+
+## Features that stay macOS-only
+
+- Finder Quick Look preview
+- DMG packaging and the macOS self-update swap
+- AppleScript administrator prompts for `/usr/local/bin`
+
+PDF and image export on Windows render through Microsoft Edge headless. Pagination and print CSS still come from the same export HTML used on macOS.

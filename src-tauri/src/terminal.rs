@@ -108,19 +108,61 @@ fn terminal_size(cols: u16, rows: u16) -> PtySize {
 }
 
 fn default_shell() -> String {
+    resolve_shell(None)
+}
+
+fn resolve_shell(requested: Option<&str>) -> String {
     #[cfg(windows)]
     {
-        env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
+        match requested.map(str::trim).filter(|value| !value.is_empty()) {
+            Some("cmd") => env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string()),
+            Some("git-bash") => git_bash_path().unwrap_or_else(|| {
+                env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
+            }),
+            Some("powershell") | None => powershell_path(),
+            Some(other) => other.to_string(),
+        }
     }
 
     #[cfg(not(windows))]
     {
+        let _ = requested;
         env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string())
     }
 }
 
+#[cfg(windows)]
+fn powershell_path() -> String {
+    let system_root = env::var("SYSTEMROOT").unwrap_or_else(|_| r"C:\Windows".to_string());
+    let candidate = PathBuf::from(system_root)
+        .join("System32")
+        .join("WindowsPowerShell")
+        .join("v1.0")
+        .join("powershell.exe");
+    if candidate.is_file() {
+        candidate.to_string_lossy().into_owned()
+    } else {
+        "powershell.exe".to_string()
+    }
+}
+
+#[cfg(windows)]
+fn git_bash_path() -> Option<String> {
+    let candidates = [
+        env::var_os("PROGRAMFILES").map(|root| PathBuf::from(root).join(r"Git\bin\bash.exe")),
+        env::var_os("PROGRAMFILES(X86)").map(|root| PathBuf::from(root).join(r"Git\bin\bash.exe")),
+        env::var_os("LOCALAPPDATA").map(|root| PathBuf::from(root).join(r"Programs\Git\bin\bash.exe")),
+    ];
+    candidates
+        .into_iter()
+        .flatten()
+        .find(|path| path.is_file())
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
 fn fallback_terminal_cwd() -> PathBuf {
     env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .filter(|path| path.is_dir())
         .or_else(|| env::current_dir().ok())
@@ -156,13 +198,14 @@ pub fn terminal_start(
     cwd: Option<String>,
     cols: u16,
     rows: u16,
+    shell: Option<String>,
 ) -> Result<TerminalSessionResult, String> {
     let pty_system = native_pty_system();
     let pair = pty_system
         .openpty(terminal_size(cols, rows))
         .map_err(|error| error.to_string())?;
 
-    let shell = default_shell();
+    let shell = resolve_shell(shell.as_deref());
     let resolved_cwd = resolve_terminal_cwd(cwd)?;
     let mut command = CommandBuilder::new(shell);
     command.cwd(resolved_cwd);

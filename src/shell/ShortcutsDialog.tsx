@@ -18,6 +18,7 @@ import {
   bindingsEqual,
   captureKeyBindingFromEvent,
   findKeymapConflict,
+  formatFixedShortcutKeys,
   formatKeyBinding,
   resolveShellBindings,
   serializeKeyBinding,
@@ -204,7 +205,7 @@ function SectionRows({
         const isEditing = commandId !== undefined && editingId === commandId;
         const keys = commandId
           ? formatKeyBinding(effectiveBindings[commandId])
-          : row.fixedKeys ?? '';
+          : formatFixedShortcutKeys(row.fixedKeys ?? '');
         const isOverridden = commandId !== undefined && commandId in keybindingOverrides;
         return (
           <tr key={row.id} className="group border-t border-border/50" data-keymap-row={row.id}>

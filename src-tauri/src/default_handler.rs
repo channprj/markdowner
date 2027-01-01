@@ -102,7 +102,17 @@ pub fn default_md_handler_status() -> Result<DefaultMdHandlerStatus, String> {
     {
         macos::status()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let (is_default, current_handler_path) =
+            crate::windows_integration::default_md_handler_status()?;
+        Ok(DefaultMdHandlerStatus {
+            supported: true,
+            is_default,
+            current_handler_path,
+        })
+    }
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     {
         Ok(DefaultMdHandlerStatus {
             supported: false,
@@ -118,7 +128,11 @@ pub fn set_default_md_handler() -> Result<(), String> {
     {
         macos::set_default()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        crate::windows_integration::set_default_md_handler()
+    }
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     {
         Err("Setting the default Markdown app is only supported on macOS".to_string())
     }

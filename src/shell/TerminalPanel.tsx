@@ -87,6 +87,7 @@ interface TerminalPanelProps {
   height?: number;
   isResizing?: boolean;
   workingDirectory: string | null;
+  shell?: string | null;
   onHeightChange?: (height: number) => void;
   onFocusChange?: (focused: boolean) => void;
   onRequestClose?: () => void;
@@ -100,6 +101,7 @@ export const TerminalPanel = forwardRef<TerminalPanelHandle, TerminalPanelProps>
   height = TERMINAL_DEFAULT_HEIGHT,
   isResizing = false,
   workingDirectory,
+  shell = null,
   onHeightChange,
   onFocusChange,
   onRequestClose,
@@ -244,6 +246,7 @@ export const TerminalPanel = forwardRef<TerminalPanelHandle, TerminalPanelProps>
         cwd: workingDirectory,
         cols: terminal.cols,
         rows: terminal.rows,
+        ...(shell ? { shell } : {}),
       });
       if (cancelled) {
         await closeTerminal(session.id);

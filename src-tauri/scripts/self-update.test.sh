@@ -8,6 +8,11 @@
 
 set -uo pipefail
 
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "self-update tests skipped: macOS DMG installer"
+  exit 0
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF_UPDATE="${SCRIPT_DIR}/self-update.sh"
 
