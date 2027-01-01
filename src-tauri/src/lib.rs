@@ -254,17 +254,26 @@ const FILE_MENU_COMMANDS: &[MenuCommandDescriptor] = &[
 const VIEW_MENU_COMMANDS: &[MenuCommandDescriptor] = &[
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_WYSIWYG,
+        #[cfg(target_os = "macos")]
         label: "WYSIWYG (⌥1 · ⌘K ⌘W)",
+        #[cfg(not(target_os = "macos"))]
+        label: "WYSIWYG (Alt+1 · Ctrl+K Ctrl+W)",
         accelerator: None,
     },
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_EDITOR,
+        #[cfg(target_os = "macos")]
         label: "Editor (⌥2 · ⌘K ⌘E)",
+        #[cfg(not(target_os = "macos"))]
+        label: "Editor (Alt+2 · Ctrl+K Ctrl+E)",
         accelerator: None,
     },
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_SPLITVIEW,
+        #[cfg(target_os = "macos")]
         label: "Split-view (⌥3 · ⌘K ⌘S)",
+        #[cfg(not(target_os = "macos"))]
+        label: "Split-view (Alt+3 · Ctrl+K Ctrl+S)",
         accelerator: None,
     },
 ];
@@ -3595,9 +3604,18 @@ mod tests {
                 .map(|descriptor| descriptor.label)
                 .collect::<Vec<_>>(),
             vec![
+                #[cfg(target_os = "macos")]
                 "WYSIWYG (⌥1 · ⌘K ⌘W)",
+                #[cfg(target_os = "macos")]
                 "Editor (⌥2 · ⌘K ⌘E)",
+                #[cfg(target_os = "macos")]
                 "Split-view (⌥3 · ⌘K ⌘S)",
+                #[cfg(not(target_os = "macos"))]
+                "WYSIWYG (Alt+1 · Ctrl+K Ctrl+W)",
+                #[cfg(not(target_os = "macos"))]
+                "Editor (Alt+2 · Ctrl+K Ctrl+E)",
+                #[cfg(not(target_os = "macos"))]
+                "Split-view (Alt+3 · Ctrl+K Ctrl+S)",
             ]
         );
     }

@@ -1373,8 +1373,9 @@ export function SettingsPanel({
               <Label htmlFor="developer-mode" className="flex flex-col items-start gap-1 text-left">
                 <span>Developer Mode</span>
                 <span className="text-xs font-normal leading-relaxed text-muted-foreground">
-                  Enables React Grab and the Open DevTools button. Press Opt+C, then click an
-                  element to copy its component and source context.
+                  Enables React Grab and the Open DevTools button. Press{' '}
+                  {isApplePlatform() ? 'Opt+C' : 'Alt+C'}, then click an element to copy its
+                  component and source context.
                 </span>
               </Label>
               <Switch
@@ -1402,7 +1403,7 @@ export function SettingsPanel({
                   Open DevTools
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  React Grab: Opt+C, then click a UI element.
+                  React Grab: {isApplePlatform() ? 'Opt+C' : 'Alt+C'}, then click a UI element.
                 </span>
               </div>
             ) : null}
@@ -1595,7 +1596,7 @@ export function SettingsPanel({
               id="terminal-default-path"
               aria-label="Terminal Default Path"
               type="text"
-              placeholder="/path/to/project"
+              placeholder={isApplePlatform() ? '/path/to/project' : 'C:\\path\\to\\project'}
               className={inputControlClass}
               value={settings.terminalDefaultPath}
               onChange={(event) =>
