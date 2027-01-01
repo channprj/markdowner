@@ -1389,7 +1389,11 @@ export function SettingsPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => void handleOpenDevTools()}
-                  title="Open the web inspector (Cmd+Opt+I)"
+                  title={
+                    /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+                      ? 'Open the web inspector (Cmd+Opt+I)'
+                      : 'Open the web inspector (Ctrl+Alt+I)'
+                  }
                 >
                   <Terminal className="size-3.5" aria-hidden="true" />
                   Open DevTools

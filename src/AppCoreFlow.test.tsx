@@ -876,7 +876,7 @@ describe('App core Markdown editing flow', () => {
 
     render(<App />);
 
-    const settingsButton = await screen.findByRole('button', { name: /^settings \(cmd\+,\)$/i });
+    const settingsButton = await screen.findByRole('button', { name: /^settings \((cmd|ctrl)\+,\)$/i });
     fireEvent.click(settingsButton);
     expect(await screen.findByTestId('settings-panel')).toBeInTheDocument();
 

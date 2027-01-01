@@ -1,3 +1,4 @@
+import { shortcutTitle } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { Files, ListTree, Search, Settings, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,8 +45,8 @@ export function ActivityBar({
           size="icon"
           className={cn('w-8 h-8 rounded-md', isSidebarOpen ? activeClass : inactiveClass)}
           onClick={onToggleSidebar}
-          title="Explorer (Cmd+Shift+E)"
-          aria-label="Explorer (Cmd+Shift+E)"
+          title={shortcutTitle('Explorer', 'Shift+E')}
+          aria-label={shortcutTitle('Explorer', 'Shift+E')}
           aria-keyshortcuts="Meta+Shift+E Control+Shift+E"
           aria-pressed={Boolean(isSidebarOpen)}
         >
@@ -55,8 +56,8 @@ export function ActivityBar({
           variant="ghost"
           size="icon"
           className={cn('w-8 h-8 rounded-md', isSearchOpen ? activeClass : inactiveClass)}
-          title="Search (Cmd+Shift+F)"
-          aria-label="Search (Cmd+Shift+F)"
+          title={shortcutTitle('Search', 'Shift+F')}
+          aria-label={shortcutTitle('Search', 'Shift+F')}
           aria-keyshortcuts="Meta+Shift+F Control+Shift+F"
           aria-pressed={Boolean(isSearchOpen)}
           onClick={onOpenSearch}
@@ -67,8 +68,8 @@ export function ActivityBar({
           variant="ghost"
           size="icon"
           className={cn('w-8 h-8 rounded-md', isOutlineOpen ? activeClass : inactiveClass)}
-          title="Outline (Cmd+Shift+D)"
-          aria-label="Outline (Cmd+Shift+D)"
+          title={shortcutTitle('Outline', 'Shift+D')}
+          aria-label={shortcutTitle('Outline', 'Shift+D')}
           aria-keyshortcuts="Meta+Shift+D Control+Shift+D"
           aria-pressed={Boolean(isOutlineOpen)}
           onClick={onOpenOutline}
@@ -80,8 +81,8 @@ export function ActivityBar({
             variant="ghost"
             size="icon"
             className={cn('w-8 h-8 rounded-md', isAiOpen ? activeClass : inactiveClass)}
-            title="AI Feature (Cmd+Shift+A)"
-            aria-label="AI Feature (Cmd+Shift+A)"
+            title={shortcutTitle('AI Feature', 'Shift+A')}
+            aria-label={shortcutTitle('AI Feature', 'Shift+A')}
             aria-keyshortcuts="Meta+Shift+A Control+Shift+A"
             aria-pressed={Boolean(isAiOpen)}
             onClick={onOpenAi}
@@ -95,8 +96,8 @@ export function ActivityBar({
           variant="ghost"
           size="icon"
           className={cn('w-8 h-8 rounded-md', isSettingsOpen ? activeClass : inactiveClass)}
-          title="Settings (Cmd+,)"
-          aria-label="Settings (Cmd+,)"
+          title={shortcutTitle('Settings', ',')}
+          aria-label={shortcutTitle('Settings', ',')}
           aria-keyshortcuts="Meta+, Control+,"
           aria-pressed={Boolean(isSettingsOpen)}
           onClick={onOpenSettings}

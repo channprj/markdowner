@@ -27,7 +27,7 @@ pnpm build
 pnpm tauri build
 ```
 
-`tauri build` writes NSIS and MSI installers under `src-tauri/target/release/bundle/`.
+`tauri build` writes an NSIS installer under `target/release/bundle/nsis/`. The week-based app version uses a minor number above 255, which Windows Installer rejects, so this branch ships NSIS rather than MSI.
 
 The Windows bundle uses the native title bar. The in-app title bar still hosts the application menu.
 

@@ -14,6 +14,10 @@ export function formatModShortcut(keys: string, platform?: string): string {
   return `${commandModifierLabel(platform)}+${keys}`;
 }
 
+export function shortcutTitle(action: string, keys: string, platform?: string): string {
+  return `${action} (${formatModShortcut(keys, platform)})`;
+}
+
 export function fileManagerName(platform?: string): 'Finder' | 'File Explorer' {
   return isApplePlatform(platform) ? 'Finder' : 'File Explorer';
 }

@@ -193,7 +193,10 @@ export interface CtrlGLauncherActionResult {
   alreadyDone: boolean;
 }
 
-export const CLI_BINARY_INSTALL_PATH = '/usr/local/bin/mdner';
+export const CLI_BINARY_INSTALL_PATH =
+  typeof navigator !== 'undefined' && !/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+    ? '%LOCALAPPDATA%\\Markdowner\\bin\\mdner.cmd'
+    : '/usr/local/bin/mdner';
 export const DEFAULT_AI_MODEL = 'z-ai/glm-5.3-flash';
 export const AI_MODEL_DEFAULTS_VERSION = 3;
 const LEGACY_DEFAULT_AI_MODEL = 'z-ai/glm-5.2';

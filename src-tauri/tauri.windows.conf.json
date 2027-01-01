@@ -28,7 +28,7 @@
     }
   },
   "bundle": {
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

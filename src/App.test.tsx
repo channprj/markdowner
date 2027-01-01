@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type { AppSnapshot, EditorMode } from './lib/desktop';
 import { subscribeEditorEvent } from './lib/editorEvents';
+import { shortcutTitle } from './lib/platform';
 
 const bootstrapMock = vi.fn();
 const activeDocumentDiskSourceMock = vi.fn();
@@ -1145,11 +1146,11 @@ describe('App recent documents', () => {
     expect(openFileButton).toBeInTheDocument();
     expect(openWorkspaceButton).toBeInTheDocument();
 
-    expect(newFileButton).toHaveAttribute('title', 'New File (Cmd+N)');
-    expect(openFileButton).toHaveAttribute('title', 'Open File (Cmd+O)');
+    expect(newFileButton).toHaveAttribute('title', shortcutTitle('New File', 'N'));
+    expect(openFileButton).toHaveAttribute('title', shortcutTitle('Open File', 'O'));
     expect(openWorkspaceButton).toHaveAttribute(
       'title',
-      'Open Workspace (Cmd+Shift+O)',
+      shortcutTitle('Open Workspace', 'Shift+O'),
     );
 
     fireEvent.click(newFileButton);
@@ -1253,16 +1254,16 @@ describe('App recent documents', () => {
 
     expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
     expect(
-      within(toolbar).getByRole('button', { name: /^explorer \(cmd\+shift\+e\)$/i }),
+      within(toolbar).getByRole('button', { name: /^explorer \((cmd|ctrl)\+shift\+e\)$/i }),
     ).toBeInTheDocument();
     expect(
-      within(toolbar).getByRole('button', { name: /^search \(cmd\+shift\+f\)$/i }),
+      within(toolbar).getByRole('button', { name: /^search \((cmd|ctrl)\+shift\+f\)$/i }),
     ).toBeInTheDocument();
     expect(
-      within(toolbar).getByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i }),
+      within(toolbar).getByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i }),
     ).toBeInTheDocument();
     expect(
-      within(toolbar).getByRole('button', { name: /^settings \(cmd\+,\)$/i }),
+      within(toolbar).getByRole('button', { name: /^settings \((cmd|ctrl)\+,\)$/i }),
     ).toBeInTheDocument();
   });
 
@@ -2741,7 +2742,7 @@ describe('App recent documents', () => {
         expect(screen.queryByRole('dialog', { name: /quick open/i })).toBeNull();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /^settings \(cmd\+,\)$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^settings \((cmd|ctrl)\+,\)$/i }));
       await screen.findByTestId('settings-panel');
       // Cmd+, toggles the settings tab closed.
       fireEvent.keyDown(window, { key: ',', metaKey: true });
@@ -2830,7 +2831,7 @@ describe('App recent documents', () => {
         expect(screen.queryByTestId('settings-panel')).toBeNull();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i }));
       const agendaHeading = await screen.findByRole('button', { name: /^agenda$/i });
       fireEvent.click(agendaHeading);
 
@@ -2896,7 +2897,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    const outlineButton = await screen.findByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i });
+    const outlineButton = await screen.findByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i });
     expect(outlineButton).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(outlineButton);
@@ -2930,13 +2931,13 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i }));
     const searchPanel = await screen.findByTestId('sidebar-search-panel');
     expect(searchPanel.closest('aside')).toHaveClass('explorer-sidebar');
     expect(within(searchPanel).getByText(/^search$/i)).toHaveClass('explorer-section-header');
     expect(within(searchPanel).getByTestId('sidebar-search-input')).toHaveClass('h-7');
 
-    fireEvent.click(screen.getByRole('button', { name: /outline \(cmd\+shift\+d\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /outline \((cmd|ctrl)\+shift\+d\)/i }));
     const outline = await screen.findByRole('complementary', { name: /outline/i });
     expect(outline).toHaveClass('explorer-sidebar');
     expect(
@@ -2963,7 +2964,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i }));
 
     expect(await screen.findByText(/^no headings$/i)).toBeInTheDocument();
     expect(
@@ -2994,7 +2995,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i }));
 
     const agenda = await screen.findByRole('button', { name: /^agenda$/i });
     const outlineList = screen.getByTestId('outline-list');
@@ -3020,7 +3021,7 @@ describe('App recent documents', () => {
     render(<App />);
 
     const sourceEditor = await screen.findByLabelText('Source editor');
-    const outlineButton = screen.getByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i });
+    const outlineButton = screen.getByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i });
 
     fireEvent.click(outlineButton);
     fireEvent.click(await screen.findByRole('button', { name: /^decisions$/i }));
@@ -3054,7 +3055,7 @@ describe('App recent documents', () => {
 
     await screen.findByTestId('mock-tiptap-editor');
 
-    fireEvent.click(await screen.findByRole('button', { name: /^outline \(cmd\+shift\+d\)$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^outline \((cmd|ctrl)\+shift\+d\)$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /^decisions$/i }));
 
     await waitFor(() => {
@@ -5422,8 +5423,8 @@ describe('App recent documents', () => {
       name: /^import css…$/i,
     });
 
-    expect(saveButton).toHaveAttribute('title', 'Save (Cmd+S)');
-    expect(saveAsButton).toHaveAttribute('title', 'Save As (Cmd+Shift+S)');
+    expect(saveButton).toHaveAttribute('title', shortcutTitle('Save', 'S'));
+    expect(saveAsButton).toHaveAttribute('title', shortcutTitle('Save As', 'Shift+S'));
     expect(importCssButton).toHaveAttribute('title', 'Import a custom CSS theme');
   });
 
@@ -5467,13 +5468,13 @@ describe('App recent documents', () => {
     const view = render(<App />);
 
     const explorerButton = await waitFor(() =>
-      within(view.container).getByRole('button', { name: /^explorer \(cmd\+shift\+e\)$/i }),
+      within(view.container).getByRole('button', { name: /^explorer \((cmd|ctrl)\+shift\+e\)$/i }),
     );
     const searchButton = within(view.container).getByRole('button', {
-      name: /^search \(cmd\+shift\+f\)$/i,
+      name: /^search \((cmd|ctrl)\+shift\+f\)$/i,
     });
     const settingsButton = within(view.container).getByRole('button', {
-      name: /^settings \(cmd\+,\)$/i,
+      name: /^settings \((cmd|ctrl)\+,\)$/i,
     });
 
     expect(explorerButton).toHaveAttribute('aria-keyshortcuts', 'Meta+Shift+E Control+Shift+E');
@@ -9517,7 +9518,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    const searchButton = await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i });
+    const searchButton = await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i });
     fireEvent.click(searchButton);
 
     await screen.findByTestId('sidebar-search-panel');
@@ -9557,7 +9558,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i }));
     const searchPanel = await screen.findByTestId('sidebar-search-panel');
     fireEvent.change(within(searchPanel).getByTestId('sidebar-search-input'), {
       target: { value: 'heading' },
@@ -9633,7 +9634,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i }));
     const searchPanel = await screen.findByTestId('sidebar-search-panel');
     const searchInput = within(searchPanel).getByTestId('sidebar-search-input');
 
@@ -9695,7 +9696,7 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i }));
     const searchPanel = await screen.findByTestId('sidebar-search-panel');
     fireEvent.change(within(searchPanel).getByTestId('sidebar-search-input'), {
       target: { value: 'heading' },
@@ -9776,8 +9777,8 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    const searchButton = await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i });
-    const settingsButton = await screen.findByRole('button', { name: /settings \(cmd\+,\)/i });
+    const searchButton = await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i });
+    const settingsButton = await screen.findByRole('button', { name: /settings \((cmd|ctrl)\+,\)/i });
 
     expect(searchButton).toHaveAttribute('aria-pressed', 'false');
     expect(settingsButton).toHaveAttribute('aria-pressed', 'false');
@@ -9854,8 +9855,8 @@ describe('App recent documents', () => {
 
     render(<App />);
 
-    const searchButton = await screen.findByRole('button', { name: /search \(cmd\+shift\+f\)/i });
-    const settingsButton = await screen.findByRole('button', { name: /settings \(cmd\+,\)/i });
+    const searchButton = await screen.findByRole('button', { name: /search \((cmd|ctrl)\+shift\+f\)/i });
+    const settingsButton = await screen.findByRole('button', { name: /settings \((cmd|ctrl)\+,\)/i });
 
     fireEvent.click(settingsButton);
     await screen.findByTestId('settings-panel');
@@ -9984,7 +9985,7 @@ describe('App recent documents', () => {
 
     const sidebar = await screen.findByRole('complementary', { name: 'AI Feature' });
     expect(sidebar).not.toHaveClass('invisible');
-    expect(screen.getByRole('button', { name: 'AI Feature (Cmd+Shift+A)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: shortcutTitle('AI Feature', 'Shift+A') })).toHaveAttribute(
       'aria-keyshortcuts',
       'Meta+Shift+A Control+Shift+A',
     );
@@ -10015,7 +10016,7 @@ describe('App recent documents', () => {
     await waitFor(
       () =>
         expect(
-          screen.queryByRole('button', { name: 'AI Feature (Cmd+Shift+A)' }),
+          screen.queryByRole('button', { name: shortcutTitle('AI Feature', 'Shift+A') }),
         ).toBeNull(),
       { timeout: 4000 },
     );
@@ -10112,7 +10113,7 @@ describe('App recent documents', () => {
 
     const explorerButton = await screen.findByRole('button', { name: /^explorer/i });
 
-    expect(explorerButton).toHaveAttribute('title', 'Explorer (Cmd+Shift+E)');
+    expect(explorerButton).toHaveAttribute('title', shortcutTitle('Explorer', 'Shift+E'));
     expect(explorerButton).toHaveAttribute('aria-keyshortcuts', 'Meta+Shift+E Control+Shift+E');
 
     const event = new KeyboardEvent('keydown', {

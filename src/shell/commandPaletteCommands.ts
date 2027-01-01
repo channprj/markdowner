@@ -7,6 +7,7 @@ import {
 } from '@/lib/settings';
 import { EDITOR_MODE_OPTIONS } from '@/lib/shellDisplay';
 import { formatFixedShortcutKeys, formatKeyBinding, resolveShellBindings } from '@/lib/keymap';
+import { fileManagerName } from '@/lib/platform';
 import type { CommandPaletteCommand } from './CommandPalette';
 
 export type CommandPaletteActions = {
@@ -188,14 +189,14 @@ export function buildCommandPaletteCommands(
     {
       id: 'file.revealInFinder',
       category: 'File',
-      label: 'Open Current File Location in Finder',
+      label: `Open Current File Location in ${fileManagerName()}`,
       disabled: !hasActiveDocumentPath,
       run: actions.revealActiveFileInFinder,
     },
     {
       id: 'file.revealProjectInFinder',
       category: 'File',
-      label: 'Open Current Project Location in Finder',
+      label: `Open Current Project Location in ${fileManagerName()}`,
       disabled: !hasWorkspaceRoot,
       run: actions.revealProjectInFinder,
     },
