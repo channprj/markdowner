@@ -321,6 +321,7 @@ import {
   formatKeyBinding,
   resolveShellBindings,
 } from './lib/keymap';
+import { fileManagerName } from './lib/platform';
 import { loadSkillTokenNames } from './lib/skillTokens';
 import { moveTabToIndex } from './lib/tabDragReorder';
 import { moveTab } from './lib/tabs';
@@ -7017,13 +7018,13 @@ export default function App() {
         void (async () => {
           const path = snapshot.activeDocumentPath;
           if (!path) {
-            announceShell('Save the file to reveal it in Finder');
+            announceShell(`Save the file to reveal it in ${fileManagerName()}`);
             return;
           }
           try {
             await revealPathInFinder(path);
           } catch (error) {
-            reportOperationError(error, 'Could not reveal the file in Finder');
+            reportOperationError(error, `Could not reveal the file in ${fileManagerName()}`);
           }
         })();
       },
@@ -7031,13 +7032,13 @@ export default function App() {
         void (async () => {
           const root = snapshot.rootDir;
           if (!root) {
-            announceShell('Open a workspace to reveal the project in Finder');
+            announceShell(`Open a workspace to reveal the project in ${fileManagerName()}`);
             return;
           }
           try {
             await openPathInDefaultApp(root);
           } catch (error) {
-            reportOperationError(error, 'Could not open the project in Finder');
+            reportOperationError(error, `Could not open the project in ${fileManagerName()}`);
           }
         })();
       },

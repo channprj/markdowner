@@ -8,6 +8,7 @@ import {
   buildTabStripItems,
 } from './shellModel';
 import { createExportPreviewTab, type DocumentTab } from './documentTabs';
+import { formatFixedShortcutKeys } from './keymap';
 
 const tabs: DocumentTab[] = [
   {
@@ -99,11 +100,11 @@ describe('buildTabStripItems', () => {
       name: '1.md',
       isDirty: false,
       missing: false,
-      shortcutLabel: '⌘1',
+      shortcutLabel: formatFixedShortcutKeys('⌘1'),
     });
-    expect(items[1]).toMatchObject({ isDirty: true, shortcutLabel: '⌘2' });
-    expect(items[8]).toMatchObject({ shortcutLabel: '⌘9' });
-    expect(items[9]).toMatchObject({ shortcutLabel: '⌘0' });
+    expect(items[1]).toMatchObject({ isDirty: true, shortcutLabel: formatFixedShortcutKeys('⌘2') });
+    expect(items[8]).toMatchObject({ shortcutLabel: formatFixedShortcutKeys('⌘9') });
+    expect(items[9]).toMatchObject({ shortcutLabel: formatFixedShortcutKeys('⌘0') });
     expect(items[10]).toMatchObject({ missing: true, shortcutLabel: null });
   });
 
@@ -205,9 +206,9 @@ describe('buildShellChromeModel', () => {
     ]);
     expect(model.tabStripItems.map((item) => [item.id, item.isDirty, item.shortcutLabel])).toEqual(
       [
-        ['doc-1', true, '⌘1'],
-        ['settings', false, '⌘2'],
-        ['doc-2', false, '⌘3'],
+        ['doc-1', true, formatFixedShortcutKeys('⌘1')],
+        ['settings', false, formatFixedShortcutKeys('⌘2')],
+        ['doc-2', false, formatFixedShortcutKeys('⌘3')],
       ],
     );
     expect(model.statusBarModel).toMatchObject({

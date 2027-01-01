@@ -59,6 +59,7 @@ import {
 import { openExternalUrlInNewWindow, setDevtoolsOpen } from '@/lib/desktop';
 import type { UpdateInfo } from '@/lib/updateCheck';
 import type { InlineStyleTone } from '@/lib/inlineStylePalette';
+import { fileManagerName, isApplePlatform } from '@/lib/platform';
 import { OpenRouterSettings } from '@/features/ai/OpenRouterSettings';
 import { LocalAgentSettings } from '@/features/ai/localAgents/LocalAgentSettings';
 import { InlineStyleColorSettings } from './InlineStyleColorSettings';
@@ -359,7 +360,9 @@ export function SettingsPanel({
       setDefaultAppMessage(
         status?.isDefault
           ? 'Markdowner is now the default app for Markdown files.'
-          : 'Default app request was sent. macOS may take a moment to refresh Finder.',
+          : isApplePlatform()
+            ? 'Default app request was sent. macOS may take a moment to refresh Finder.'
+            : 'Default app request was sent. Confirm Markdowner in Windows Default Apps if File Explorer still opens another app.',
       );
     } catch (error) {
       const text = typeof error === 'string' ? error : (error as Error)?.message ?? '';
@@ -572,7 +575,7 @@ export function SettingsPanel({
             </span>
           </div>
           <p className="text-sm text-muted-foreground">
-            Make Markdowner the app {/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? 'Finder' : 'File Explorer'} opens when you double-click{' '}
+            Make Markdowner the app {fileManagerName()} opens when you double-click{' '}
             <code className="font-mono text-xs">.md</code> and{' '}
             <code className="font-mono text-xs">.markdown</code> files.
           </p>

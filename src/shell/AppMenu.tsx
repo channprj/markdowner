@@ -18,7 +18,8 @@ import {
   Sun,
 } from 'lucide-react';
 
-import { formatModShortcut, shortcutTitle } from '@/lib/platform';
+import { formatModShortcut, formatOptionShortcut, shortcutTitle } from '@/lib/platform';
+import { formatFixedShortcutKeys } from '@/lib/keymap';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -323,8 +324,8 @@ export function AppMenu({
               checked={currentMode === option.mode}
               disabled={busy}
               icon={MODE_ICONS[option.mode]}
-              title={`${option.label} (${option.shortcutText})`}
-              shortcut={option.shortcutSymbol}
+              title={`${option.label} (${formatOptionShortcut(option.shortcutText)})`}
+              shortcut={formatFixedShortcutKeys(option.shortcutSymbol)}
               ariaKeyshortcuts={option.ariaKeyshortcuts}
               onSelect={() => run(() => onSetMode(option.mode))}
             >

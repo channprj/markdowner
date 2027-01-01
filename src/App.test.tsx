@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type { AppSnapshot, EditorMode } from './lib/desktop';
 import { subscribeEditorEvent } from './lib/editorEvents';
+import { formatFixedShortcutKeys } from './lib/keymap';
 import { shortcutTitle } from './lib/platform';
 
 const bootstrapMock = vi.fn();
@@ -9234,9 +9235,10 @@ describe('App recent documents', () => {
     const wysiwygToggle = within(menu).getByRole('menuitemradio', { name: 'WYSIWYG' });
     const splitToggle = within(menu).getByRole('menuitemradio', { name: 'Split View' });
 
-    expect(editorToggle).toHaveAttribute('title', 'Editor (Opt+2)');
-    expect(wysiwygToggle).toHaveAttribute('title', 'WYSIWYG (Opt+1)');
-    expect(splitToggle).toHaveAttribute('title', 'Split View (Opt+3)');
+    const optionMod = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? 'Opt' : 'Alt';
+    expect(editorToggle).toHaveAttribute('title', `Editor (${optionMod}+2)`);
+    expect(wysiwygToggle).toHaveAttribute('title', `WYSIWYG (${optionMod}+1)`);
+    expect(splitToggle).toHaveAttribute('title', `Split View (${optionMod}+3)`);
 
     const toggles = within(menu).getAllByRole('menuitemradio');
     expect(toggles[0]).toBe(wysiwygToggle);
@@ -9970,8 +9972,8 @@ describe('App recent documents', () => {
 
     expect(within(dialog).getByText('Toggle Sidebar')).toBeInTheDocument();
     expect(within(dialog).getByText('Toggle Outline')).toBeInTheDocument();
-    expect(within(dialog).getByText('⌘⇧B')).toBeInTheDocument();
-    expect(within(dialog).getByText('⌘⇧D')).toBeInTheDocument();
+    expect(within(dialog).getByText(formatFixedShortcutKeys('⌘⇧B'))).toBeInTheDocument();
+    expect(within(dialog).getByText(formatFixedShortcutKeys('⌘⇧D'))).toBeInTheDocument();
   });
 
   it('toggles AI Feature with Cmd+Shift+A and documents the shortcut', async () => {
@@ -9993,7 +9995,7 @@ describe('App recent documents', () => {
     fireEvent.keyDown(window, { key: '/', metaKey: true });
     const dialog = await screen.findByRole('dialog', { name: /keyboard shortcuts/i });
     expect(within(dialog).getByText('Toggle AI Feature')).toBeInTheDocument();
-    expect(within(dialog).getByText('⌘⇧A')).toBeInTheDocument();
+    expect(within(dialog).getByText(formatFixedShortcutKeys('⌘⇧A'))).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'A', metaKey: true, shiftKey: true });
     await waitFor(() => expect(sidebar).toHaveClass('invisible'));

@@ -22,6 +22,10 @@ export function fileManagerName(platform?: string): 'Finder' | 'File Explorer' {
   return isApplePlatform(platform) ? 'Finder' : 'File Explorer';
 }
 
+export function formatOptionShortcut(text: string, platform?: string): string {
+  return isApplePlatform(platform) ? text : text.replace(/Opt\+/g, 'Alt+');
+}
+
 export function credentialStoreName(platform?: string): string {
   return isApplePlatform(platform) ? 'macOS Keychain' : 'Windows Credential Manager';
 }
