@@ -66,6 +66,7 @@ describe('TitleBar', () => {
     expect(titlebar).toHaveClass('h-0');
     expect(titlebar).not.toHaveClass('h-[35px]');
     expect(screen.queryByTestId('app-titlebar-drag-region')).toBeNull();
+    expect(screen.getByTestId('windows-menu-bar')).toBeInTheDocument();
   });
 
   it('keeps the macOS title bar free of Windows menu labels', () => {

@@ -8,20 +8,19 @@ interface TitleBarProps {
 }
 
 export function TitleBar({ menu, leading, collapsed = false, onStartWindowDrag }: TitleBarProps) {
-  if (collapsed) {
-    return (
-      <div data-testid="app-titlebar" data-collapsed="true" className="h-0 overflow-hidden">
-        {leading}
-      </div>
-    );
-  }
+  const apple = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
   return (
     <div
       data-testid="app-titlebar"
-      className="flex h-[35px] shrink-0 items-center border-b border-border/60 bg-background"
+      data-collapsed={collapsed ? 'true' : undefined}
+      className={
+        collapsed
+          ? 'h-0 overflow-hidden'
+          : 'flex h-[35px] shrink-0 items-center border-b border-border/60 bg-background'
+      }
     >
-      {typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? (
+      {!collapsed && apple ? (
         <div
           data-tauri-drag-region
           className="h-full w-20 shrink-0"
@@ -29,13 +28,15 @@ export function TitleBar({ menu, leading, collapsed = false, onStartWindowDrag }
         />
       ) : null}
       {leading}
-      <div
-        data-tauri-drag-region
-        data-testid="app-titlebar-drag-region"
-        className="h-full min-w-0 flex-1"
-        onPointerDown={onStartWindowDrag}
-      />
-      {menu}
+      {!collapsed ? (
+        <div
+          data-tauri-drag-region
+          data-testid="app-titlebar-drag-region"
+          className="h-full min-w-0 flex-1"
+          onPointerDown={onStartWindowDrag}
+        />
+      ) : null}
+      {!collapsed ? menu : null}
     </div>
   );
 }
