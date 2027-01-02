@@ -17,7 +17,9 @@ use windows_sys::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR_EXE
 
 use crate::shell_managed_block::ManagedShellBlock;
 
-pub const CLI_BINARY_SCRIPT_TAG: &str = "# markdowner-cli-wrapper";
+pub const CLI_BINARY_SCRIPT_TAG: &str = "markdowner-cli-wrapper";
+pub const CLI_BINARY_CMD_TAG: &str = "rem markdowner-cli-wrapper";
+pub const CLI_BINARY_LEGACY_CMD_TAG: &str = "# markdowner-cli-wrapper";
 const USER_PATH_SEPARATOR: char = ';';
 
 pub fn user_home_dir() -> Result<PathBuf, String> {
@@ -46,7 +48,7 @@ pub fn cli_launcher_executable_path() -> PathBuf {
 pub fn wrapper_script(target_executable: &Path) -> String {
     format!(
         "@echo off\r\n{tag}\r\n\"{target}\" %*\r\n",
-        tag = CLI_BINARY_SCRIPT_TAG,
+        tag = CLI_BINARY_CMD_TAG,
         target = target_executable.display(),
     )
 }
@@ -54,7 +56,7 @@ pub fn wrapper_script(target_executable: &Path) -> String {
 pub fn git_bash_wrapper_script(target_executable: &Path) -> String {
     let unixish = target_executable.to_string_lossy().replace('\\', "/");
     format!(
-        "#!/bin/sh\n{tag}\nexec \"{unixish}\" \"$@\"\n",
+        "#!/bin/sh\n# {tag}\nexec \"{unixish}\" \"$@\"\n",
         tag = CLI_BINARY_SCRIPT_TAG,
     )
 }
@@ -92,7 +94,7 @@ pub fn uninstall_cli_binary() -> Result<(PathBuf, bool), String> {
             continue;
         }
         let contents = fs::read_to_string(path).unwrap_or_default();
-        if !contents.contains(CLI_BINARY_SCRIPT_TAG) {
+        if !wrapper_is_ours(&contents) {
             return Err(format!(
                 "{} exists but was not installed by Markdowner. Remove it manually.",
                 path.display()
@@ -104,9 +106,15 @@ pub fn uninstall_cli_binary() -> Result<(PathBuf, bool), String> {
     Ok((install_path, !removed))
 }
 
+pub fn wrapper_is_ours(contents: &str) -> bool {
+    contents.contains(CLI_BINARY_SCRIPT_TAG)
+        || contents.contains(CLI_BINARY_CMD_TAG)
+        || contents.contains(CLI_BINARY_LEGACY_CMD_TAG)
+}
+
 pub fn cli_binary_is_ours(install_path: &Path) -> bool {
     fs::read_to_string(install_path)
-        .map(|contents| contents.contains(CLI_BINARY_SCRIPT_TAG))
+        .map(|contents| wrapper_is_ours(&contents))
         .unwrap_or(false)
 }
 
@@ -474,4 +482,34 @@ pub fn find_edge_executable() -> Option<PathBuf> {
         }),
     ];
     candidates.into_iter().flatten().find(|path| path.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        CLI_BINARY_CMD_TAG, CLI_BINARY_LEGACY_CMD_TAG, git_bash_wrapper_script, wrapper_is_ours,
+        wrapper_script,
+    };
+    use std::path::Path;
+
+    #[test]
+    fn cmd_wrapper_uses_a_rem_comment() {
+        let script = wrapper_script(Path::new(r"C:\Markdowner\markdowner-desktop.exe"));
+        assert!(script.contains(CLI_BINARY_CMD_TAG));
+        assert!(!script.contains(CLI_BINARY_LEGACY_CMD_TAG));
+        assert!(script.starts_with("@echo off\r\n"));
+    }
+
+    #[test]
+    fn wrapper_ownership_accepts_legacy_hash_and_new_rem_markers() {
+        assert!(wrapper_is_ours("@echo off\r\n# markdowner-cli-wrapper\r\n"));
+        assert!(wrapper_is_ours("@echo off\r\nrem markdowner-cli-wrapper\r\n"));
+        assert!(!wrapper_is_ours("@echo off\r\necho foreign\r\n"));
+    }
+
+    #[test]
+    fn git_bash_wrapper_keeps_a_shell_comment() {
+        let script = git_bash_wrapper_script(Path::new(r"C:\Markdowner\markdowner-desktop.exe"));
+        assert!(script.contains("# markdowner-cli-wrapper"));
+    }
 }

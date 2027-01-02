@@ -37,7 +37,7 @@ The built-in terminal uses ConPTY. In **Settings**, choose PowerShell, Command P
 
 ## CLI and editor integration
 
-The first Windows launch installs `mdner` automatically. **Settings → CLI Binary (mdner)** can reinstall or remove it. The install writes:
+The first Windows launch installs `mdner` automatically and rewrites an older wrapper if needed. **Settings → CLI Binary (mdner)** can reinstall or remove it. The install writes:
 
 - `%LOCALAPPDATA%\Markdowner\bin\mdner.cmd` for Command Prompt and PowerShell
 - `%LOCALAPPDATA%\Markdowner\bin\mdner` for Git Bash
