@@ -110,7 +110,6 @@ fn toggle_focused_menu(app: &AppHandle) {
         return;
     }
     let _ = window.show_menu();
-    post_menu_key(&window, 0);
 }
 
 fn open_focused_menu(app: &AppHandle, letter: char) {
