@@ -1016,6 +1016,9 @@ fn cli_binary_directory_is_in_path(install_path: &Path) -> bool {
 
 fn cli_binary_install_is_ours(install_path: &Path) -> bool {
     match std::fs::read_to_string(install_path) {
+        #[cfg(windows)]
+        Ok(contents) => windows_integration::wrapper_is_ours(&contents),
+        #[cfg(not(windows))]
         Ok(contents) => contents.contains(CLI_BINARY_SCRIPT_TAG),
         Err(_) => false,
     }
@@ -3181,14 +3184,15 @@ mod tests {
             "/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop",
         ));
 
-        assert!(script.contains(CLI_BINARY_SCRIPT_TAG));
         #[cfg(windows)]
         {
+            assert!(script.contains("rem markdowner-cli-wrapper"));
             assert!(script.starts_with("@echo off"));
             assert!(script.contains("markdowner-desktop"));
         }
         #[cfg(not(windows))]
         {
+            assert!(script.contains(CLI_BINARY_SCRIPT_TAG));
             assert!(script.starts_with("#!/bin/sh\n"));
             assert!(script.contains(
                 "exec \"/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop\" \"$@\""
@@ -3207,6 +3211,9 @@ mod tests {
         assert!(!result.already_done);
         assert_eq!(result.install_path, install_path.display().to_string());
         let contents = fs::read_to_string(&install_path).unwrap();
+        #[cfg(windows)]
+        assert!(contents.contains("rem markdowner-cli-wrapper"));
+        #[cfg(not(windows))]
         assert!(contents.contains(CLI_BINARY_SCRIPT_TAG));
         assert!(contents.contains("markdowner-desktop"));
 
