@@ -166,7 +166,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
 
     const applyToggle = () => {
       const now = Date.now();
-      if (now - lastToggleAtRef.current < 250) return;
+      if (now - lastToggleAtRef.current < 40) return;
       lastToggleAtRef.current = now;
       if (labelsVisibleRef.current) hideMenus();
       else showLabels('file');

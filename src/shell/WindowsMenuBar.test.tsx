@@ -88,6 +88,7 @@ describe('WindowsMenuBar', () => {
     fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     expect(await screen.findByRole('button', { name: 'File' })).toBeInTheDocument();
 
+    await new Promise((resolve) => setTimeout(resolve, 60));
     fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     await waitFor(() => {
