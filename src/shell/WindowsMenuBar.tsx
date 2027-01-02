@@ -90,6 +90,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
   const machineRef = useRef<AltMenuMachine>(createAltMenuMachine());
   const labelsVisibleRef = useRef(false);
   const openIdRef = useRef<string | null>(null);
+  const lastToggleAtRef = useRef(0);
 
   labelsVisibleRef.current = labelsVisible;
   openIdRef.current = openId;
@@ -164,6 +165,9 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
     };
 
     const applyToggle = () => {
+      const now = Date.now();
+      if (now - lastToggleAtRef.current < 250) return;
+      lastToggleAtRef.current = now;
       if (labelsVisibleRef.current) hideMenus();
       else showLabels('file');
     };
