@@ -7148,14 +7148,9 @@ export default function App() {
                   restoreEditor();
                   if (id === 'windows-edit:paste') {
                     void (async () => {
-                      let text = '';
-                      try {
-                        text = await navigator.clipboard.readText();
-                      } catch {
-                        text = await invoke<string>('read_clipboard_text').catch(() => '');
-                      }
+                      let text = await invoke<string>('read_clipboard_text').catch(() => '');
                       if (!text) {
-                        text = await invoke<string>('read_clipboard_text').catch(() => '');
+                        text = await navigator.clipboard.readText().catch(() => '');
                       }
                       restoreEditor();
                       if (currentMode === 'Editor' || currentMode === 'SplitView') {

@@ -88,7 +88,6 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
   const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const machineRef = useRef<AltMenuMachine>(createAltMenuMachine());
-  const altFallbackRef = useRef<number | null>(null);
   const labelsVisibleRef = useRef(false);
   const openIdRef = useRef<string | null>(null);
 
@@ -170,19 +169,6 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Alt' && event.code !== 'AltRight' && event.location !== 2 && !event.ctrlKey) {
-        if (altFallbackRef.current !== null) window.clearTimeout(altFallbackRef.current);
-        altFallbackRef.current = window.setTimeout(() => {
-          altFallbackRef.current = null;
-          if (machineRef.current.altDown && !machineRef.current.chord && !machineRef.current.blocked) {
-            machineRef.current = createAltMenuMachine();
-            applyToggle();
-          }
-        }, 400);
-      } else if (event.key !== 'Alt' && altFallbackRef.current !== null) {
-        window.clearTimeout(altFallbackRef.current);
-        altFallbackRef.current = null;
-      }
       const step = reduceAltMenu(machineRef.current, {
         type: 'keydown',
         key: event.key,
@@ -292,10 +278,6 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      if (altFallbackRef.current !== null) {
-        window.clearTimeout(altFallbackRef.current);
-        altFallbackRef.current = null;
-      }
       const step = reduceAltMenu(machineRef.current, {
         type: 'keyup',
         key: event.key,
