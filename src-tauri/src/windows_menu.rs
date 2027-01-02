@@ -4,25 +4,22 @@
 #![cfg(windows)]
 
 use std::sync::{
-    Mutex, OnceLock,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    OnceLock,
+    atomic::{AtomicU64, Ordering},
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LMENU, VK_MENU, VK_RMENU};
+use windows_sys::Win32::Foundation::{HWND, LPARAM};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_ESCAPE, VK_LMENU, VK_MENU, VK_RMENU,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DrawMenuBar, PostMessageW, SetWindowPos, SetWindowsHookExW, UnhookWindowsHookEx,
-    HC_ACTION, HHOOK, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD,
-    WM_SYSCOMMAND,
+    DrawMenuBar, GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, SetWindowPos,
+    SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_SYSCOMMAND,
 };
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
-static HOOK: Mutex<isize> = Mutex::new(0);
-static ALT_DOWN: AtomicBool = AtomicBool::new(false);
-static ALT_CHORD: AtomicBool = AtomicBool::new(false);
 static LAST_TOGGLE_MS: AtomicU64 = AtomicU64::new(0);
 
 const SC_KEYMENU: usize = 0xF100;
@@ -92,11 +89,7 @@ fn menu_letter(vk: u16) -> Option<char> {
 pub fn install(app: &AppHandle) {
     let _ = APP.set(app.clone());
     hide_all_menus(app);
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.run_on_main_thread(install_hook);
-    } else {
-        install_hook();
-    }
+    start_alt_poller();
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {
@@ -174,20 +167,49 @@ fn redraw_menu_bar<R: Runtime>(window: &WebviewWindow<R>) {
     }
 }
 
-fn install_hook() {
-    let mut hook = HOOK.lock().expect("windows menu hook mutex");
-    if *hook != 0 {
-        return;
-    }
-    let handle = unsafe {
-        SetWindowsHookExW(
-            WH_KEYBOARD,
-            Some(keyboard_proc),
-            std::ptr::null_mut(),
-            GetCurrentThreadId(),
-        )
-    };
-    *hook = handle as isize;
+fn key_down(vk: u16) -> bool {
+    unsafe { GetAsyncKeyState(vk as i32) as u16 & 0x8000 != 0 }
+}
+
+fn start_alt_poller() {
+    std::thread::spawn(|| {
+        let mut tracker = AltMenuTracker::default();
+        loop {
+            if markdowner_is_foreground() {
+                let alt = key_down(VK_MENU) || key_down(VK_LMENU) || key_down(VK_RMENU);
+                let menu_visible = APP
+                    .get()
+                    .and_then(focused_window)
+                    .and_then(|window| window.is_menu_visible().ok())
+                    .unwrap_or(false);
+                if alt && !tracker.alt_down {
+                    let _ = tracker.on_key_down(VK_MENU, menu_visible);
+                } else if alt && tracker.alt_down {
+                    for vk in 0x08u16..=0xFE {
+                        if !is_alt(vk) && key_down(vk) {
+                            let action = tracker.on_key_down(vk, menu_visible);
+                            if action != AltMenuAction::None {
+                                dispatch_action(action);
+                            }
+                            break;
+                        }
+                    }
+                } else if !alt && tracker.alt_down {
+                    let action = tracker.on_key_up(VK_MENU);
+                    if action != AltMenuAction::None {
+                        dispatch_action(action);
+                    }
+                }
+                if key_down(VK_ESCAPE) {
+                    let action = tracker.on_key_down(VK_ESCAPE, menu_visible);
+                    if action != AltMenuAction::None {
+                        dispatch_action(action);
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    });
 }
 
 fn dispatch_action(action: AltMenuAction) {
@@ -202,51 +224,16 @@ fn dispatch_action(action: AltMenuAction) {
     });
 }
 
-unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 {
-        let vk = wparam as u16;
-        let key_up = (lparam as u32 & 0x8000_0000) != 0;
-        let menu_visible = APP
-            .get()
-            .and_then(focused_window)
-            .and_then(|window| window.is_menu_visible().ok())
-            .unwrap_or(false);
-        let mut tracker = AltMenuTracker {
-            alt_down: ALT_DOWN.load(Ordering::SeqCst),
-            chord: ALT_CHORD.load(Ordering::SeqCst),
-        };
-        let action = if key_up {
-            tracker.on_key_up(vk)
-        } else {
-            tracker.on_key_down(vk, menu_visible)
-        };
-        ALT_DOWN.store(tracker.alt_down, Ordering::SeqCst);
-        ALT_CHORD.store(tracker.chord, Ordering::SeqCst);
-        if action != AltMenuAction::None {
-            dispatch_action(action);
-        }
+fn markdowner_is_foreground() -> bool {
+    let foreground = unsafe { GetForegroundWindow() };
+    if foreground.is_null() {
+        return false;
     }
+    let mut pid = 0u32;
     unsafe {
-        CallNextHookEx(
-            HOOK.lock()
-                .map(|hook| *hook as HHOOK)
-                .unwrap_or(std::ptr::null_mut()),
-            code,
-            wparam,
-            lparam,
-        )
+        GetWindowThreadProcessId(foreground, &mut pid);
     }
-}
-
-pub fn shutdown() {
-    if let Ok(mut hook) = HOOK.lock()
-        && *hook != 0
-    {
-        unsafe {
-            UnhookWindowsHookEx(*hook as HHOOK);
-        }
-        *hook = 0;
-    }
+    pid == std::process::id()
 }
 
 fn post_menu_key<R: Runtime>(window: &WebviewWindow<R>, key: usize) {
