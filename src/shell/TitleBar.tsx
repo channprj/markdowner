@@ -3,10 +3,19 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 interface TitleBarProps {
   menu: ReactNode;
   leading?: ReactNode;
+  collapsed?: boolean;
   onStartWindowDrag: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }
 
-export function TitleBar({ menu, leading, onStartWindowDrag }: TitleBarProps) {
+export function TitleBar({ menu, leading, collapsed = false, onStartWindowDrag }: TitleBarProps) {
+  if (collapsed) {
+    return (
+      <div data-testid="app-titlebar" data-collapsed="true" className="h-0 overflow-hidden">
+        {leading}
+      </div>
+    );
+  }
+
   return (
     <div
       data-testid="app-titlebar"

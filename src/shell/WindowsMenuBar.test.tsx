@@ -72,6 +72,7 @@ describe('WindowsMenuBar', () => {
     });
     expect(screen.queryByRole('button', { name: 'File' })).toBeNull();
     expect(screen.queryByRole('button', { name: /app menu/i })).toBeNull();
+    expect(screen.getByTestId('windows-menu-bar')).toHaveAttribute('hidden');
 
     fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
@@ -79,6 +80,28 @@ describe('WindowsMenuBar', () => {
     expect(await screen.findByRole('button', { name: 'File' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
+  });
+
+  it('reports menu visibility so the Windows title bar can collapse', async () => {
+    invokeMock.mockResolvedValue(MODEL);
+    const onVisibilityChange = vi.fn();
+    render(
+      <WindowsMenuBar
+        refreshKey="1"
+        themeMode="manual"
+        onAction={() => {}}
+        onVisibilityChange={onVisibilityChange}
+      />,
+    );
+    await waitFor(() => {
+      expect(onVisibilityChange).toHaveBeenCalledWith(false);
+    });
+
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    await waitFor(() => {
+      expect(onVisibilityChange).toHaveBeenCalledWith(true);
+    });
   });
 
   it('hides the menu labels when Alt is tapped again', async () => {

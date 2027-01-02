@@ -1037,6 +1037,7 @@ export default function App() {
     [localDraft],
   );
   const themeMode: ThemeMode = settings.themeFollowSystem ? 'system' : 'manual';
+  const [windowsMenuVisible, setWindowsMenuVisible] = useState(false);
 
   const getSourceOffsetForLine = (lineNumber: number) => {
     return sourceOffsetForLine(lineNumber, sourceLineStartOffsets, localDraft.length);
@@ -7117,11 +7118,13 @@ export default function App() {
       </div>
       <TitleBar
         onStartWindowDrag={handleStartWindowDrag}
+        collapsed={isWindowsPlatform() && !windowsMenuVisible}
         leading={
           isWindowsPlatform() ? (
             <WindowsMenuBar
               refreshKey={`${snapshot.activeDocumentPath ?? ''}:${snapshot.recentDocuments.join('|')}:${snapshot.theme.kind}:${themeMode}:${snapshot.rootDir ?? ''}:${snapshot.mode}`}
               themeMode={themeMode}
+              onVisibilityChange={setWindowsMenuVisible}
               onBeforeOpen={() => {
                 wysiwygSelectionRef.current = editor?.state.selection ?? null;
                 sourceSelectionRef.current = sourceEditorViewRef.current?.state.selection ?? null;

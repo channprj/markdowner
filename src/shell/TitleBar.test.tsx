@@ -51,6 +51,23 @@ describe('TitleBar', () => {
     Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
   });
 
+  it('collapses the Windows title bar to zero height while menus are hidden', () => {
+    render(
+      <TitleBar
+        collapsed
+        onStartWindowDrag={() => {}}
+        leading={<div data-testid="windows-menu-bar" hidden />}
+        menu={null}
+      />,
+    );
+
+    const titlebar = screen.getByTestId('app-titlebar');
+    expect(titlebar).toHaveAttribute('data-collapsed', 'true');
+    expect(titlebar).toHaveClass('h-0');
+    expect(titlebar).not.toHaveClass('h-[35px]');
+    expect(screen.queryByTestId('app-titlebar-drag-region')).toBeNull();
+  });
+
   it('keeps the macOS title bar free of Windows menu labels', () => {
     const platform = navigator.platform;
     Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });

@@ -31,6 +31,7 @@ interface WindowsMenuBarProps {
   themeMode: 'manual' | 'system';
   onAction: (id: string) => void;
   onBeforeOpen?: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 const EDIT_COMMANDS: Record<string, string> = {
@@ -80,7 +81,13 @@ function AccessLabel({
   );
 }
 
-export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }: WindowsMenuBarProps) {
+export function WindowsMenuBar({
+  refreshKey,
+  themeMode,
+  onAction,
+  onBeforeOpen,
+  onVisibilityChange,
+}: WindowsMenuBarProps) {
   const [sections, setSections] = useState<WindowsMenuSection[]>([]);
   const [labelsVisible, setLabelsVisible] = useState(false);
   const [focusedId, setFocusedId] = useState('file');
@@ -95,6 +102,10 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
 
   labelsVisibleRef.current = labelsVisible;
   openIdRef.current = openId;
+
+  useEffect(() => {
+    onVisibilityChange?.(labelsVisible);
+  }, [labelsVisible, onVisibilityChange]);
 
   useEffect(() => {
     let cancelled = false;
