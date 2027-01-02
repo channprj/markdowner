@@ -100,6 +100,18 @@ describe('WindowsMenuBar', () => {
     });
   });
 
+  it('opens the File dropdown when the File label is clicked', async () => {
+    invokeMock.mockResolvedValue(MODEL);
+    render(<WindowsMenuBar refreshKey="1" themeMode="manual" onAction={() => {}} />);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('windows_app_menu_model');
+    });
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.click(await screen.findByRole('button', { name: 'File' }));
+    expect(await screen.findByText('New Document')).toBeInTheDocument();
+  });
+
   it('opens File with Alt+F and runs the highlighted command with Enter', async () => {
     invokeMock.mockImplementation(async (command: string) => {
       if (command === 'windows_app_menu_model') return MODEL;
