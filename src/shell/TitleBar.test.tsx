@@ -51,6 +51,23 @@ describe('TitleBar', () => {
     Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
   });
 
+  it('keeps the macOS title bar free of Windows menu labels', () => {
+    const platform = navigator.platform;
+    Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });
+    render(
+      <TitleBar
+        onStartWindowDrag={() => {}}
+        menu={<button type="button">App menu</button>}
+      />,
+    );
+
+    const titlebar = screen.getByTestId('app-titlebar');
+    expect(within(titlebar).queryByTestId('windows-menu-bar')).toBeNull();
+    expect(within(titlebar).queryByRole('button', { name: 'File' })).toBeNull();
+    expect(within(titlebar).getByRole('button', { name: /^app menu$/i })).toBeInTheDocument();
+    Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+  });
+
   it('routes pointer down from both drag regions', () => {
     const { container, onStartWindowDrag } = renderTitleBar();
     const dragRegions = container.querySelectorAll('[data-tauri-drag-region]');

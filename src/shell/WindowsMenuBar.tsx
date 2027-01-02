@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { cn } from '@/lib/utils';
+import {
+  createAltMenuMachine,
+  reduceAltMenu,
+  type AltMenuMachine,
+} from '@/lib/windowsMenuAlt';
 
 export interface WindowsMenuEntry {
   kind: 'command' | 'separator' | 'submenu' | 'radio';
@@ -56,14 +61,12 @@ function withThemeChecks(
 function AccessLabel({
   text,
   accessKey,
-  showAccessKeys,
 }: {
   text: string;
   accessKey: string;
-  showAccessKeys: boolean;
 }) {
   const index = text.toLowerCase().indexOf(accessKey.toLowerCase());
-  if (!showAccessKeys || index < 0) {
+  if (index < 0) {
     return <>{text}</>;
   }
   return (
@@ -77,12 +80,18 @@ function AccessLabel({
 
 export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuBarProps) {
   const [sections, setSections] = useState<WindowsMenuSection[]>([]);
+  const [labelsVisible, setLabelsVisible] = useState(false);
+  const [focusedId, setFocusedId] = useState('file');
   const [openId, setOpenId] = useState<string | null>(null);
   const [submenuOpen, setSubmenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [showAccessKeys, setShowAccessKeys] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const altAloneRef = useRef(false);
+  const machineRef = useRef<AltMenuMachine>(createAltMenuMachine());
+  const labelsVisibleRef = useRef(false);
+  const openIdRef = useRef<string | null>(null);
+
+  labelsVisibleRef.current = labelsVisible;
+  openIdRef.current = openId;
 
   useEffect(() => {
     let cancelled = false;
@@ -101,10 +110,26 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
   const menus = useMemo(() => withThemeChecks(sections, themeMode), [sections, themeMode]);
   const openMenu = menus.find((section) => section.id === openId) ?? null;
 
-  const closeMenus = () => {
+  const hideMenus = () => {
+    setLabelsVisible(false);
     setOpenId(null);
     setSubmenuOpen(false);
-    setShowAccessKeys(false);
+    setFocusedId('file');
+  };
+
+  const showLabels = (menuId = 'file') => {
+    setLabelsVisible(true);
+    setFocusedId(menuId);
+    setOpenId(null);
+    setSubmenuOpen(false);
+  };
+
+  const openMenuById = (menuId: string) => {
+    setLabelsVisible(true);
+    setFocusedId(menuId);
+    setOpenId(menuId);
+    setActiveIndex(0);
+    setSubmenuOpen(false);
   };
 
   const runEntry = (entry: WindowsMenuEntry) => {
@@ -114,70 +139,97 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
     const edit = EDIT_COMMANDS[entry.id];
     if (edit) {
       document.execCommand(edit);
-      closeMenus();
+      hideMenus();
       return;
     }
     if (entry.id.startsWith('windows-action:')) {
       onAction(entry.id);
-      closeMenus();
+      hideMenus();
       return;
     }
     void invoke('dispatch_app_menu_command', { command: entry.id }).catch(() => {});
-    closeMenus();
+    hideMenus();
   };
 
   useEffect(() => {
+    if (!labelsVisible) return;
+    rootRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-windows-menu="${focusedId}"]`)
+      ?.focus();
+  }, [focusedId, labelsVisible, openId]);
+
+  useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
+      if (!labelsVisibleRef.current) return;
       if (!rootRef.current?.contains(event.target as Node)) {
-        closeMenus();
+        hideMenus();
       }
     };
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Alt') {
-        altAloneRef.current = true;
+      const step = reduceAltMenu(machineRef.current, {
+        type: 'keydown',
+        key: event.key,
+        code: event.code,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        location: event.location,
+        isComposing: event.isComposing,
+      });
+      machineRef.current = step.machine;
+
+      if (step.action.type === 'toggle') {
+        event.preventDefault();
+        if (labelsVisibleRef.current) hideMenus();
+        else showLabels('file');
         return;
       }
-      if (event.altKey) {
-        altAloneRef.current = false;
-      }
-      const letter = event.key.length === 1 ? event.key.toUpperCase() : '';
-      if (event.altKey && !event.ctrlKey && !event.metaKey && (letter === 'F' || letter === 'E' || letter === 'V')) {
-        const section = menus.find((item) => item.accessKey === letter);
+      if (step.action.type === 'open') {
+        const section = menus.find((item) => item.accessKey === step.action.letter);
         if (section) {
           event.preventDefault();
-          setOpenId(section.id);
-          setActiveIndex(0);
-          setSubmenuOpen(false);
-          setShowAccessKeys(true);
+          openMenuById(section.id);
         }
         return;
       }
-      if (!openId && !showAccessKeys) {
-        return;
-      }
+
+      if (!labelsVisibleRef.current) return;
+
       if (event.key === 'Escape') {
         event.preventDefault();
         if (submenuOpen) {
           setSubmenuOpen(false);
           return;
         }
-        closeMenus();
+        if (openIdRef.current) {
+          setOpenId(null);
+          return;
+        }
+        hideMenus();
         return;
       }
-      if (!openMenu) {
+
+      if (!openIdRef.current) {
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
           event.preventDefault();
-          const index = menus.findIndex((section) => section.accessKey === 'F');
-          const current = Math.max(0, index);
+          const index = Math.max(
+            0,
+            menus.findIndex((section) => section.id === focusedId),
+          );
           const delta = event.key === 'ArrowRight' ? 1 : -1;
-          const next = menus[(current + delta + menus.length) % menus.length];
-          if (next) {
-            setOpenId(next.id);
-            setActiveIndex(0);
-          }
+          const next = menus[(index + delta + menus.length) % menus.length];
+          if (next) setFocusedId(next.id);
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === ' ') {
+          event.preventDefault();
+          openMenuById(focusedId);
         }
         return;
       }
+
+      if (!openMenu) return;
       const selectable = openMenu.items
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => item.kind !== 'separator' && item.enabled);
@@ -198,11 +250,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
         }
         const menuIndex = menus.findIndex((section) => section.id === openMenu.id);
         const next = menus[(menuIndex + 1) % menus.length];
-        if (next) {
-          setOpenId(next.id);
-          setActiveIndex(0);
-          setSubmenuOpen(false);
-        }
+        if (next) openMenuById(next.id);
         return;
       }
       if (event.key === 'ArrowLeft') {
@@ -213,11 +261,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
         }
         const menuIndex = menus.findIndex((section) => section.id === openMenu.id);
         const next = menus[(menuIndex - 1 + menus.length) % menus.length];
-        if (next) {
-          setOpenId(next.id);
-          setActiveIndex(0);
-          setSubmenuOpen(false);
-        }
+        if (next) openMenuById(next.id);
         return;
       }
       if (event.key === 'Enter') {
@@ -230,14 +274,23 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
         if (current) runEntry(current);
       }
     };
+
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key !== 'Alt') return;
-      if (altAloneRef.current) {
-        setShowAccessKeys(true);
-        setOpenId(null);
-        rootRef.current?.querySelector<HTMLButtonElement>('[data-windows-menu="file"]')?.focus();
+      const step = reduceAltMenu(machineRef.current, {
+        type: 'keyup',
+        key: event.key,
+        code: event.code,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        location: event.location,
+        isComposing: event.isComposing,
+      });
+      machineRef.current = step.machine;
+      if (step.action.type === 'toggle') {
+        if (labelsVisibleRef.current) hideMenus();
+        else showLabels('file');
       }
-      altAloneRef.current = false;
     };
 
     window.addEventListener('pointerdown', onPointerDown, true);
@@ -248,7 +301,11 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
     };
-  }, [activeIndex, menus, onAction, openId, openMenu, showAccessKeys, submenuOpen]);
+  }, [activeIndex, focusedId, menus, onAction, openMenu, submenuOpen]);
+
+  if (!labelsVisible) {
+    return <div ref={rootRef} data-testid="windows-menu-bar" hidden />;
+  }
 
   return (
     <div
@@ -267,23 +324,21 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
               aria-expanded={open}
               className={cn(
                 'windows-menu-bar-button h-full px-2.5 text-[12px] leading-none',
-                open && 'windows-menu-bar-button-open',
+                (open || focusedId === section.id) && 'windows-menu-bar-button-open',
               )}
               onClick={() => {
-                setOpenId(open ? null : section.id);
-                setActiveIndex(0);
-                setSubmenuOpen(false);
-                setShowAccessKeys(false);
+                if (open) {
+                  setOpenId(null);
+                  return;
+                }
+                openMenuById(section.id);
               }}
               onMouseEnter={() => {
-                if (openId) {
-                  setOpenId(section.id);
-                  setActiveIndex(0);
-                  setSubmenuOpen(false);
-                }
+                setFocusedId(section.id);
+                if (openId) openMenuById(section.id);
               }}
             >
-              <AccessLabel text={section.title} accessKey={section.accessKey} showAccessKeys={showAccessKeys || open} />
+              <AccessLabel text={section.title} accessKey={section.accessKey} />
             </button>
             {open ? (
               <div role="menu" aria-label={section.title} className="windows-menu-popup">

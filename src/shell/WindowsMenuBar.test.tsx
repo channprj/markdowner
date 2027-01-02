@@ -59,18 +59,22 @@ describe('WindowsMenuBar', () => {
     invokeMock.mockReset();
   });
 
-  it('renders File Edit View from the native menu model and hides disabled commands', async () => {
+  it('keeps File Edit View hidden until Alt is tapped', async () => {
     invokeMock.mockResolvedValue(MODEL);
     render(<WindowsMenuBar refreshKey="1" themeMode="manual" onAction={() => {}} />);
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('windows_app_menu_model');
+    });
+    expect(screen.queryByRole('button', { name: 'File' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /app menu/i })).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
 
     expect(await screen.findByRole('button', { name: 'File' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /app menu/i })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'File' }));
-    expect(screen.getByRole('menuitem', { name: /New Document/ })).toHaveTextContent('Ctrl+N');
-    expect(screen.getByRole('menuitem', { name: /^Save/ })).toBeDisabled();
   });
 
   it('opens File with Alt+F and runs the highlighted command with Enter', async () => {
@@ -79,14 +83,24 @@ describe('WindowsMenuBar', () => {
       return undefined;
     });
     render(<WindowsMenuBar refreshKey="1" themeMode="manual" onAction={() => {}} />);
-    await screen.findByRole('button', { name: 'File' });
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('windows_app_menu_model');
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('windows-menu-bar')).toBeInTheDocument();
+    });
+    await Promise.resolve();
 
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', altKey: true, location: 1 });
     fireEvent.keyDown(window, { key: 'f', altKey: true });
     expect(await screen.findByRole('menu', { name: 'File' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /New Document/ })).toHaveTextContent('Ctrl+N');
+    expect(screen.getByRole('menuitem', { name: /^Save/ })).toBeDisabled();
     fireEvent.keyDown(window, { key: 'Enter' });
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith('dispatch_app_menu_command', { command: 'new-document' });
     });
+    expect(screen.queryByRole('button', { name: 'File' })).toBeNull();
   });
 });
