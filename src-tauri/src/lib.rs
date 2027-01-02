@@ -2732,6 +2732,10 @@ pub fn run() {
             #[cfg(windows)]
             windows_menu::hide_windows_menu,
             #[cfg(windows)]
+            windows_menu::toggle_windows_menu,
+            #[cfg(windows)]
+            windows_menu::open_windows_menu,
+            #[cfg(windows)]
             windows_menu::windows_menu_visible,
             terminal::terminal_start,
             terminal::terminal_write,
@@ -2810,8 +2814,6 @@ pub fn run() {
                 app_handle
                     .state::<local_agents::LocalAgentState>()
                     .begin_shutdown();
-                #[cfg(windows)]
-                windows_menu::shutdown();
             }
             // A fresh `mdner …` launch execs the bundle binary directly rather
             // than going through LaunchServices, so the OS hands focus back to

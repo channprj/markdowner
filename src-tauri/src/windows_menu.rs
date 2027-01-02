@@ -3,26 +3,12 @@
 
 #![cfg(windows)]
 
-use std::sync::{
-    Mutex, OnceLock,
-    atomic::{AtomicBool, Ordering},
-};
-
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LMENU, VK_MENU, VK_RMENU};
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, PostMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK,
-    WH_KEYBOARD, WM_SYSCOMMAND,
-};
+use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_SYSCOMMAND};
 
 const SC_KEYMENU: usize = 0xF100;
-
-static APP: OnceLock<AppHandle> = OnceLock::new();
-static HOOK: Mutex<isize> = Mutex::new(0);
-static ALT_DOWN: AtomicBool = AtomicBool::new(false);
-static ALT_CHORD: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AltMenuAction {
@@ -87,9 +73,7 @@ fn menu_letter(vk: u16) -> Option<char> {
 }
 
 pub fn install(app: &AppHandle) {
-    let _ = APP.set(app.clone());
     hide_all_menus(app);
-    install_hook();
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {
@@ -115,34 +99,6 @@ fn focused_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
         .into_values()
         .find(|window| window.is_focused().unwrap_or(false))
         .or_else(|| app.get_webview_window("main"))
-}
-
-fn install_hook() {
-    let mut hook = HOOK.lock().expect("windows menu hook mutex");
-    if *hook != 0 {
-        return;
-    }
-    let handle = unsafe {
-        SetWindowsHookExW(
-            WH_KEYBOARD,
-            Some(keyboard_proc),
-            std::ptr::null_mut(),
-            GetCurrentThreadId(),
-        )
-    };
-    *hook = handle as isize;
-}
-
-fn apply_action(action: AltMenuAction) {
-    let Some(app) = APP.get() else {
-        return;
-    };
-    match action {
-        AltMenuAction::None => {}
-        AltMenuAction::HideBar => hide_focused_menu(app),
-        AltMenuAction::ToggleBar => toggle_focused_menu(app),
-        AltMenuAction::OpenMenu(letter) => open_focused_menu(app, letter),
-    }
 }
 
 fn toggle_focused_menu(app: &AppHandle) {
@@ -173,39 +129,21 @@ fn post_menu_key<R: Runtime>(window: &WebviewWindow<R>, key: usize) {
     }
 }
 
-unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 {
-        let vk = wparam as u16;
-        let key_up = (lparam as u32 & 0x8000_0000) != 0;
-        let menu_visible = APP
-            .get()
-            .and_then(focused_window)
-            .and_then(|window| window.is_menu_visible().ok())
-            .unwrap_or(false);
-        let mut tracker = AltMenuTracker {
-            alt_down: ALT_DOWN.load(Ordering::SeqCst),
-            chord: ALT_CHORD.load(Ordering::SeqCst),
-        };
-        let action = if key_up {
-            tracker.on_key_up(vk)
-        } else {
-            tracker.on_key_down(vk, menu_visible)
-        };
-        ALT_DOWN.store(tracker.alt_down, Ordering::SeqCst);
-        ALT_CHORD.store(tracker.chord, Ordering::SeqCst);
-        if action != AltMenuAction::None {
-            apply_action(action);
-            if matches!(action, AltMenuAction::OpenMenu(_)) {
-                return 1;
-            }
-        }
-    }
-    unsafe { CallNextHookEx(HOOK.lock().map(|hook| *hook as HHOOK).unwrap_or(std::ptr::null_mut()), code, wparam, lparam) }
-}
-
 #[tauri::command]
 pub fn hide_windows_menu(app: AppHandle) {
     hide_focused_menu(&app);
+}
+
+#[tauri::command]
+pub fn toggle_windows_menu(app: AppHandle) {
+    toggle_focused_menu(&app);
+}
+
+#[tauri::command]
+pub fn open_windows_menu(app: AppHandle, letter: String) {
+    if let Some(letter) = letter.chars().next() {
+        open_focused_menu(&app, letter.to_ascii_uppercase());
+    }
 }
 
 #[tauri::command]
@@ -213,17 +151,6 @@ pub fn windows_menu_visible(app: AppHandle) -> bool {
     focused_window(&app)
         .and_then(|window| window.is_menu_visible().ok())
         .unwrap_or(false)
-}
-
-pub fn shutdown() {
-    if let Ok(mut hook) = HOOK.lock()
-        && *hook != 0
-    {
-        unsafe {
-            UnhookWindowsHookEx(*hook as HHOOK);
-        }
-        *hook = 0;
-    }
 }
 
 #[cfg(test)]
