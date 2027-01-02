@@ -89,7 +89,6 @@ fn menu_letter(vk: u16) -> Option<char> {
 pub fn install(app: &AppHandle) {
     let _ = APP.set(app.clone());
     hide_all_menus(app);
-    start_alt_poller();
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {

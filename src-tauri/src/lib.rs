@@ -1424,6 +1424,251 @@ fn build_app_menu<R: Runtime>(
     menu_builder.build()
 }
 
+#[cfg(windows)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowsMenuEntry {
+    kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shortcut: Option<String>,
+    enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checked: Option<bool>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    items: Vec<WindowsMenuEntry>,
+}
+
+#[cfg(windows)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowsMenuSection {
+    id: &'static str,
+    title: &'static str,
+    access_key: &'static str,
+    items: Vec<WindowsMenuEntry>,
+}
+
+#[cfg(windows)]
+fn windows_shortcut(accelerator: Option<&str>) -> Option<String> {
+    accelerator.map(|value| value.replace("CmdOrCtrl", "Ctrl"))
+}
+
+#[cfg(windows)]
+fn windows_command_entry(
+    id: &str,
+    label: &str,
+    shortcut: Option<String>,
+    enabled: bool,
+) -> WindowsMenuEntry {
+    WindowsMenuEntry {
+        kind: "command",
+        id: Some(id.to_string()),
+        label: Some(label.to_string()),
+        shortcut,
+        enabled,
+        checked: None,
+        items: Vec::new(),
+    }
+}
+
+#[cfg(windows)]
+fn windows_separator() -> WindowsMenuEntry {
+    WindowsMenuEntry {
+        kind: "separator",
+        id: None,
+        label: None,
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: Vec::new(),
+    }
+}
+
+#[cfg(windows)]
+fn windows_app_menu_model_from_snapshot(snapshot: &AppSnapshot) -> Vec<WindowsMenuSection> {
+    let has_document = snapshot.active_document_name.is_some();
+    let has_workspace = snapshot.root_dir.is_some();
+    let mut file_items = Vec::new();
+    for descriptor in FILE_MENU_COMMANDS {
+        let enabled = match descriptor.id {
+            MENU_COMMAND_SAVE_ACTIVE_DOCUMENT
+            | MENU_COMMAND_SAVE_ACTIVE_DOCUMENT_AS
+            | MENU_COMMAND_RELOAD_ACTIVE_DOCUMENT => has_document,
+            _ => true,
+        };
+        file_items.push(windows_command_entry(
+            descriptor.id,
+            descriptor.label,
+            windows_shortcut(descriptor.accelerator),
+            enabled,
+        ));
+    }
+    let recent_items = if snapshot.recent_documents.is_empty() {
+        vec![windows_command_entry(
+            MENU_RECENT_EMPTY_ID,
+            MENU_RECENT_EMPTY_LABEL,
+            None,
+            false,
+        )]
+    } else {
+        snapshot
+            .recent_documents
+            .iter()
+            .map(|path| {
+                windows_command_entry(&recent_document_menu_command(path), path, None, true)
+            })
+            .collect()
+    };
+    file_items.push(WindowsMenuEntry {
+        kind: "submenu",
+        id: Some(MENU_RECENT_ID.to_string()),
+        label: Some(MENU_RECENT_TITLE.to_string()),
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: recent_items,
+    });
+    file_items.push(windows_separator());
+    file_items.push(windows_command_entry(
+        "windows-action:import-theme",
+        "Import CSS…",
+        None,
+        true,
+    ));
+    file_items.push(windows_separator());
+    for (id, label, enabled) in [
+        ("windows-action:export-html", "Export as HTML…", has_document),
+        ("windows-action:export-pdf", "Export as PDF…", has_document),
+        ("windows-action:export-image", "Export as Image…", has_document),
+        (
+            "windows-action:export-workspace-html",
+            "Export All Markdown as HTML…",
+            has_workspace,
+        ),
+        (
+            "windows-action:export-workspace-pdf",
+            "Export All Markdown as PDFs…",
+            has_workspace,
+        ),
+    ] {
+        file_items.push(windows_command_entry(id, label, None, enabled));
+    }
+    file_items.push(windows_separator());
+    file_items.push(windows_command_entry(
+        "windows-action:settings",
+        "Settings",
+        None,
+        true,
+    ));
+
+    let edit_items = vec![
+        windows_command_entry("windows-edit:undo", "Undo", Some("Ctrl+Z".into()), true),
+        windows_command_entry("windows-edit:redo", "Redo", Some("Ctrl+Y".into()), true),
+        windows_separator(),
+        windows_command_entry("windows-edit:cut", "Cut", Some("Ctrl+X".into()), true),
+        windows_command_entry("windows-edit:copy", "Copy", Some("Ctrl+C".into()), true),
+        windows_command_entry("windows-edit:paste", "Paste", Some("Ctrl+V".into()), true),
+        windows_separator(),
+        windows_command_entry(
+            "windows-edit:select-all",
+            "Select All",
+            Some("Ctrl+A".into()),
+            true,
+        ),
+    ];
+
+    let mut view_items = Vec::new();
+    for descriptor in VIEW_MENU_COMMANDS {
+        view_items.push(windows_command_entry(
+            descriptor.id,
+            descriptor.label,
+            windows_shortcut(descriptor.accelerator),
+            true,
+        ));
+    }
+    view_items.push(windows_separator());
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-light".into()),
+        label: Some("Light".into()),
+        shortcut: None,
+        enabled: true,
+        checked: Some(snapshot.theme.kind() == ThemeKind::BuiltInLight),
+        items: Vec::new(),
+    });
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-dark".into()),
+        label: Some("Dark".into()),
+        shortcut: None,
+        enabled: true,
+        checked: Some(snapshot.theme.kind() == ThemeKind::BuiltInDark),
+        items: Vec::new(),
+    });
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-system".into()),
+        label: Some("System".into()),
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: Vec::new(),
+    });
+    view_items.push(windows_separator());
+    view_items.push(windows_command_entry(
+        "windows-action:keyboard-shortcuts",
+        "Show Keyboard Shortcuts",
+        Some("Ctrl+/".into()),
+        true,
+    ));
+
+    vec![
+        WindowsMenuSection {
+            id: MENU_FILE_ID,
+            title: MENU_FILE_TITLE,
+            access_key: "F",
+            items: file_items,
+        },
+        WindowsMenuSection {
+            id: MENU_EDIT_ID,
+            title: MENU_EDIT_TITLE,
+            access_key: "E",
+            items: edit_items,
+        },
+        WindowsMenuSection {
+            id: "view",
+            title: MENU_VIEW_TITLE,
+            access_key: "V",
+            items: view_items,
+        },
+    ]
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn windows_app_menu_model(
+    window: WebviewWindow,
+    state: State<'_, DesktopAppState>,
+) -> Result<Vec<WindowsMenuSection>, String> {
+    with_backend(state, window, |backend| {
+        Ok(windows_app_menu_model_from_snapshot(&backend.snapshot()))
+    })
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn dispatch_app_menu_command(app: AppHandle, command: String) -> Result<(), String> {
+    let Some(command) = menu_command_from_id(&command) else {
+        return Err(format!("Unknown menu command: {command}"));
+    };
+    emit_menu_command(&app, command);
+    Ok(())
+}
+
 fn menu_command_from_id(id: &str) -> Option<String> {
     if id.starts_with(MENU_COMMAND_OPEN_RECENT_DOCUMENT_PREFIX) {
         return Some(id.to_string());
@@ -2737,6 +2982,8 @@ pub fn run() {
             windows_menu::open_windows_menu,
             #[cfg(windows)]
             windows_menu::windows_menu_visible,
+            windows_app_menu_model,
+            dispatch_app_menu_command,
             terminal::terminal_start,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -3590,6 +3837,33 @@ mod tests {
         backend.restore_session().unwrap();
 
         assert_eq!(backend.snapshot().mode, markdowner_core::EditorMode::Editor);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_menu_model_reuses_native_file_and_view_labels() {
+        let snapshot = DesktopBackend::new(None).snapshot();
+        let model = super::windows_app_menu_model_from_snapshot(&snapshot);
+        assert_eq!(
+            model.iter().map(|section| section.title).collect::<Vec<_>>(),
+            vec!["File", "Edit", "View"]
+        );
+        let file_labels = model[0]
+            .items
+            .iter()
+            .filter_map(|item| item.label.clone())
+            .collect::<Vec<_>>();
+        for descriptor in FILE_MENU_COMMANDS {
+            assert!(file_labels.iter().any(|label| label == descriptor.label));
+        }
+        let view_labels = model[2]
+            .items
+            .iter()
+            .filter_map(|item| item.label.clone())
+            .collect::<Vec<_>>();
+        for descriptor in VIEW_MENU_COMMANDS {
+            assert!(view_labels.iter().any(|label| label == descriptor.label));
+        }
     }
 
     #[test]

@@ -103,6 +103,8 @@ import {
 } from '@/features/ai/selection';
 import { ActivityBar } from '@/shell/ActivityBar';
 import { AppMenu } from '@/shell/AppMenu';
+import { WindowsMenuBar } from '@/shell/WindowsMenuBar';
+import { isWindowsPlatform } from '@/lib/platform';
 import { AppOverlays } from '@/shell/AppOverlays';
 import { EditorArea } from '@/shell/EditorArea';
 import { ExportPreviewTab, type ExportPreviewRequest } from '@/shell/ExportPreviewTab';
@@ -7113,7 +7115,29 @@ export default function App() {
       </div>
       <TitleBar
         onStartWindowDrag={handleStartWindowDrag}
+        leading={
+          isWindowsPlatform() ? (
+            <WindowsMenuBar
+              refreshKey={`${snapshot.activeDocumentPath ?? ''}:${snapshot.recentDocuments.join('|')}:${snapshot.theme.kind}:${themeMode}:${snapshot.rootDir ?? ''}:${snapshot.mode}`}
+              themeMode={themeMode}
+              onAction={(id) => {
+                if (id === 'windows-action:import-theme') void handleImportTheme();
+                if (id === 'windows-action:export-html') openDocumentExport('html');
+                if (id === 'windows-action:export-pdf') openDocumentExport('pdf');
+                if (id === 'windows-action:export-image') openDocumentExport('image');
+                if (id === 'windows-action:export-workspace-html') void openWorkspaceExport('html');
+                if (id === 'windows-action:export-workspace-pdf') void openWorkspaceExport('pdf');
+                if (id === 'windows-action:theme-light') void handleSetTheme('BuiltInLight');
+                if (id === 'windows-action:theme-dark') void handleSetTheme('BuiltInDark');
+                if (id === 'windows-action:theme-system') void handleFollowSystemTheme();
+                if (id === 'windows-action:keyboard-shortcuts') setIsShortcutsOpen(true);
+                if (id === 'windows-action:settings') void toggleSettingsTab();
+              }}
+            />
+          ) : null
+        }
         menu={
+          isWindowsPlatform() ? null : (
           <AppMenu
             className="mr-2"
             busy={busy}
@@ -7137,6 +7161,7 @@ export default function App() {
             onShowKeyboardShortcuts={() => setIsShortcutsOpen(true)}
             onOpenSettings={() => void toggleSettingsTab()}
           />
+          )
         }
       />
       {updateCheck.bannerVisible && updateCheck.info ? (

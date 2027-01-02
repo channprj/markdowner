@@ -1,6 +1,97 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+.windows-menu-bar,
+.windows-menu-popup {
+  font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.windows-menu-bar-button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.windows-menu-bar-button:hover,
+.windows-menu-bar-button-open,
+.windows-menu-bar-button:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  outline: none;
+}
+
+.windows-menu-bar-button:active {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.windows-menu-popup {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 0;
+  z-index: 50;
+  min-width: 240px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 14%);
+}
+
+.windows-menu-submenu {
+  top: -4px;
+  left: calc(100% - 4px);
+}
+
+.windows-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.windows-menu-item:hover,
+.windows-menu-item-active,
+.windows-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  outline: none;
+}
+
+.windows-menu-item:disabled {
+  opacity: 0.45;
+}
+
+.windows-menu-check {
+  width: 12px;
+  flex: none;
+  text-align: center;
+}
+
+.windows-menu-shortcut {
+  margin-left: 16px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.windows-menu-caret {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+}
+
+.windows-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
 @custom-variant dark (&:where([data-theme="BuiltInDark"], [data-theme="BuiltInDark"] *));
 
 .markdowner-content [data-footnote-reference] {

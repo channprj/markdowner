@@ -39,6 +39,18 @@ describe('TitleBar', () => {
     expect(within(titlebar).getByRole('button', { name: /^app menu$/i })).toBeInTheDocument();
   });
 
+  it('keeps the macOS title bar layout with the trailing menu slot', () => {
+    const platform = navigator.platform;
+    Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });
+    renderTitleBar();
+
+    const titlebar = screen.getByTestId('app-titlebar');
+    expect(titlebar.querySelector('[data-windows-menu]')).toBeNull();
+    expect(within(titlebar).getByRole('button', { name: /^app menu$/i })).toBeInTheDocument();
+    expect(titlebar.querySelectorAll('[data-tauri-drag-region]')).toHaveLength(2);
+    Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+  });
+
   it('routes pointer down from both drag regions', () => {
     const { container, onStartWindowDrag } = renderTitleBar();
     const dragRegions = container.querySelectorAll('[data-tauri-drag-region]');
