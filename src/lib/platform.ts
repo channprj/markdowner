@@ -6,6 +6,13 @@ export function isApplePlatform(
   return /Mac|iPhone|iPad|iPod/.test(platform);
 }
 
+export function isWindowsPlatform(
+  platform = typeof navigator === 'undefined' ? '' : navigator.platform,
+  userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent,
+): boolean {
+  return /Win/i.test(platform) || /Windows/i.test(userAgent);
+}
+
 export function commandModifierLabel(platform?: string): 'Cmd' | 'Ctrl' {
   return isApplePlatform(platform) ? 'Cmd' : 'Ctrl';
 }

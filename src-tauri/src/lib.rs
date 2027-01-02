@@ -46,6 +46,8 @@ mod window_sessions;
 mod windows_export;
 #[cfg(windows)]
 mod windows_integration;
+#[cfg(windows)]
+mod windows_menu;
 use window_sessions::DesktopAppState;
 
 const MENU_COMMAND_EVENT: &str = "markdowner://menu-command";
@@ -1480,6 +1482,8 @@ fn sync_app_menu<R: Runtime>(app: &AppHandle<R>, backend: &DesktopBackend) {
 
     if let Ok(menu) = build_app_menu(app, &snapshot.recent_documents) {
         let _ = app.set_menu(menu);
+        #[cfg(windows)]
+        windows_menu::hide_all_menus(app);
     }
 }
 
@@ -1875,6 +1879,8 @@ fn build_document_window(app_handle: &AppHandle, label: &str, fresh: bool) -> Re
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    #[cfg(windows)]
+    windows_menu::hide_window_menu(&window);
     Ok(())
 }
 
@@ -2603,6 +2609,8 @@ pub fn run() {
             if let Some(command) = menu_command_from_id(event.id().as_ref()) {
                 emit_menu_command(app, command);
             }
+            #[cfg(windows)]
+            windows_menu::hide_focused_menu(app);
         })
         .setup(move |app| {
             let session_store = Some(session_store_path(app.handle())?);
@@ -2637,6 +2645,8 @@ pub fn run() {
                 .unwrap_or_default();
             let menu = build_app_menu(app.handle(), &initial_recent_documents)?;
             app.set_menu(menu)?;
+            #[cfg(windows)]
+            windows_menu::install(app.handle());
             app.manage(state);
             app.manage(PendingCliWaits(Mutex::new(HashMap::new())));
             app.manage(terminal::TerminalState::new());
@@ -2716,6 +2726,10 @@ pub fn run() {
             session_flush::complete_session_flush,
             hide_app_or_window,
             close_window_keep_app,
+            #[cfg(windows)]
+            windows_menu::hide_windows_menu,
+            #[cfg(windows)]
+            windows_menu::windows_menu_visible,
             terminal::terminal_start,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -2793,6 +2807,8 @@ pub fn run() {
                 app_handle
                     .state::<local_agents::LocalAgentState>()
                     .begin_shutdown();
+                #[cfg(windows)]
+                windows_menu::shutdown();
             }
             // A fresh `mdner …` launch execs the bundle binary directly rather
             // than going through LaunchServices, so the OS hands focus back to
@@ -2802,6 +2818,8 @@ pub fn run() {
             // eligible app — makes the activation stick.
             if let tauri::RunEvent::Ready = &event {
                 focus_main_window(app_handle);
+                #[cfg(windows)]
+                windows_menu::hide_all_menus(app_handle);
             }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &event {

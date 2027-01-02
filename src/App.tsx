@@ -1,3 +1,4 @@
+import { installWindowsMenuAutoHide } from './lib/windowsMenu';
 import { useWysiwygDraftSync, useWysiwygContentSync } from './lib/useWysiwygDraftSync';
 import { useDocumentSession } from './lib/useDocumentSession';
 import { useStableEvent } from './lib/useStableEvent';
@@ -860,6 +861,8 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => installWindowsMenuAutoHide(), []);
 
   // Monotonic counter for file/tab operations. Each open/new/switch flow
   // captures the value at start; after every async hop it re-checks against

@@ -29,7 +29,7 @@ pnpm tauri build
 
 `tauri build` writes an NSIS installer under `target/release/bundle/nsis/`. The week-based app version uses a minor number above 255, which Windows Installer rejects, so this branch ships NSIS rather than MSI. The installer is per-user and uses the WebView2 download bootstrapper when the runtime is missing.
 
-The Windows bundle uses the native title bar. The in-app title bar still hosts the application menu.
+The Windows bundle uses the native title bar. The File / Edit / View menu bar stays hidden until Alt is pressed and released, or until an access key such as Alt+F opens a menu. Esc, a menu command, or a click back in the document hides it again. Ctrl shortcuts and Alt+1/2/3 keep working while the bar is hidden.
 
 ## Terminal
 
