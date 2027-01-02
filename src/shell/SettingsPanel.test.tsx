@@ -297,7 +297,14 @@ describe('SettingsPanel update section', () => {
     expect(screen.getByTestId('settings-developer-section')).toBeInTheDocument();
     const toggle = screen.getByRole('switch', { name: 'Developer Mode' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText(/Press Opt\+C, then click an element/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        new RegExp(
+          `Press ${/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? 'Opt' : 'Alt'}\\+C, then click an element`,
+          'i',
+        ),
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /open devtools/i }));
     expect(setDevtoolsOpenMock).toHaveBeenCalledWith(true);

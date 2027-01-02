@@ -7,6 +7,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { shortcutTitle } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { Minimap } from './Minimap';
 import {
@@ -266,7 +267,7 @@ export function EditorArea({
                       size="sm"
                       onClick={onNewDocument}
                       disabled={busy}
-                      title="New File (Cmd+N)"
+                      title={shortcutTitle('New File', 'N')}
                       aria-keyshortcuts="Meta+N Control+N"
                     >
                       New File
@@ -278,7 +279,7 @@ export function EditorArea({
                       size="sm"
                       onClick={onOpenDocument}
                       disabled={busy}
-                      title="Open File (Cmd+O)"
+                      title={shortcutTitle('Open File', 'O')}
                       aria-keyshortcuts="Meta+O Control+O"
                     >
                       Open File…
@@ -290,7 +291,7 @@ export function EditorArea({
                       size="sm"
                       onClick={onOpenWorkspace}
                       disabled={busy}
-                      title="Open Workspace (Cmd+Shift+O)"
+                      title={shortcutTitle('Open Workspace', 'Shift+O')}
                       aria-keyshortcuts="Meta+Shift+O Control+Shift+O"
                     >
                       Open Workspace…

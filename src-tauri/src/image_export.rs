@@ -391,7 +391,11 @@ pub(crate) fn write_image_file(request: &ImageExportRequest) -> Result<ImageExpo
     {
         macos::write_image_file(request)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        crate::windows_export::write_image_file(request)
+    }
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     {
         let _ = request;
         Err("Image export is only supported on macOS".to_string())

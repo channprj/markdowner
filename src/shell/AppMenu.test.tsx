@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { formatFixedShortcutKeys } from '@/lib/keymap';
+import { formatModShortcut } from '@/lib/platform';
+
 import { AppMenu, type AppMenuModeOption } from './AppMenu';
 
 const MODE_OPTIONS: ReadonlyArray<AppMenuModeOption> = [
@@ -68,9 +71,9 @@ describe('AppMenu mode shortcuts', () => {
     const wysiwygRadio = screen.getByRole('menuitemradio', { name: /WYSIWYG/ });
     const splitRadio = screen.getByRole('menuitemradio', { name: /Split View/ });
 
-    expect(editorRadio).toHaveTextContent('⌘K ⌘E');
-    expect(wysiwygRadio).toHaveTextContent('⌘K ⌘W');
-    expect(splitRadio).toHaveTextContent('⌘K ⌘S');
+    expect(editorRadio).toHaveTextContent(formatFixedShortcutKeys('⌘K ⌘E'));
+    expect(wysiwygRadio).toHaveTextContent(formatFixedShortcutKeys('⌘K ⌘W'));
+    expect(splitRadio).toHaveTextContent(formatFixedShortcutKeys('⌘K ⌘S'));
   });
 
   it('exposes the chord aria-keyshortcuts on each mode entry', () => {
@@ -159,7 +162,7 @@ describe('AppMenu mode shortcuts', () => {
 
     const shortcutsItem = screen.getByRole('menuitem', { name: 'Show Keyboard Shortcuts' });
     const settingsItem = screen.getByRole('menuitem', { name: 'Settings' });
-    expect(shortcutsItem).toHaveTextContent('Cmd+/');
+    expect(shortcutsItem).toHaveTextContent(formatModShortcut('/'));
     expect(shortcutsItem).toHaveAttribute('aria-keyshortcuts', 'Meta+/ Control+/');
     expect(shortcutsItem.compareDocumentPosition(settingsItem)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

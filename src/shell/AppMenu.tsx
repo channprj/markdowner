@@ -18,6 +18,9 @@ import {
   Sun,
 } from 'lucide-react';
 
+import { formatModShortcut, formatOptionShortcut, shortcutTitle } from '@/lib/platform';
+import { formatFixedShortcutKeys } from '@/lib/keymap';
+
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { EditorMode, ThemeKind } from '@/lib/desktop';
@@ -244,8 +247,8 @@ export function AppMenu({
           <MenuAction
             disabled={!activeDocumentOpen || busy}
             icon={<Save className="size-4" />}
-            title="Save (Cmd+S)"
-            shortcut="Cmd+S"
+            title={shortcutTitle('Save', 'S')}
+            shortcut={formatModShortcut('S')}
             ariaKeyshortcuts="Meta+S Control+S"
             onSelect={() => run(onSave)}
           >
@@ -254,8 +257,8 @@ export function AppMenu({
           <MenuAction
             disabled={!activeDocumentOpen || busy}
             icon={<Save className="size-4" />}
-            title="Save As (Cmd+Shift+S)"
-            shortcut="Cmd+Shift+S"
+            title={shortcutTitle('Save As', 'Shift+S')}
+            shortcut={formatModShortcut('Shift+S')}
             ariaKeyshortcuts="Meta+Shift+S Control+Shift+S"
             onSelect={() => run(onSaveAs)}
           >
@@ -321,8 +324,8 @@ export function AppMenu({
               checked={currentMode === option.mode}
               disabled={busy}
               icon={MODE_ICONS[option.mode]}
-              title={`${option.label} (${option.shortcutText})`}
-              shortcut={option.shortcutSymbol}
+              title={`${option.label} (${formatOptionShortcut(option.shortcutText)})`}
+              shortcut={formatFixedShortcutKeys(option.shortcutSymbol)}
               ariaKeyshortcuts={option.ariaKeyshortcuts}
               onSelect={() => run(() => onSetMode(option.mode))}
             >
@@ -366,8 +369,8 @@ export function AppMenu({
           <MenuSeparator />
           <MenuAction
             icon={<Keyboard className="size-4" />}
-            title="Show Keyboard Shortcuts (Cmd+/)"
-            shortcut="Cmd+/"
+            title={shortcutTitle('Show Keyboard Shortcuts', '/')}
+            shortcut={formatModShortcut('/')}
             ariaKeyshortcuts="Meta+/ Control+/"
             onSelect={() => run(onShowKeyboardShortcuts)}
           >

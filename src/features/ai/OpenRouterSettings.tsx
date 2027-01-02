@@ -186,7 +186,11 @@ export function OpenRouterSettings({
       setStatus(await services.deleteKey());
       setMetadata(null);
       setDraft('');
-      setMessage('OpenRouter key deleted from Keychain.');
+      setMessage(
+        /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+          ? 'OpenRouter key deleted from Keychain.'
+          : 'OpenRouter key deleted from Windows Credential Manager.',
+      );
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -236,13 +240,19 @@ export function OpenRouterSettings({
           </h4>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          The API key is stored in macOS Keychain and is never read back into the editor.
+          The API key is stored in{' '}
+          {/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+            ? 'macOS Keychain'
+            : 'Windows Credential Manager'}{' '}
+          and is never read back into the editor.
         </p>
 
         {loading ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <LoaderCircle className="size-3.5 animate-spin" />
-            Checking Keychain…
+            {/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+              ? 'Checking Keychain…'
+              : 'Checking Credential Manager…'}
           </p>
         ) : status.configured ? (
           <div className="rounded-md border border-border bg-background/70 p-3">

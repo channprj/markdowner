@@ -31,7 +31,10 @@ export function DefaultAppPromptDialog({
         <DialogHeader>
           <DialogTitle>Open Markdown files with Markdowner?</DialogTitle>
           <DialogDescription>
-            Finder can use Markdowner whenever you double-click .md and .markdown
+            {typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+              ? 'Finder'
+              : 'File Explorer'}{' '}
+            can use Markdowner whenever you double-click .md and .markdown
             files. You can change this later in Settings.
           </DialogDescription>
         </DialogHeader>

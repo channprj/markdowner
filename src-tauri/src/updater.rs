@@ -90,11 +90,25 @@ pub struct UpdateInfo {
 }
 
 fn universal_dmg_url(release: &GithubRelease) -> Option<String> {
-    release
-        .assets
-        .iter()
-        .find(|asset| asset.name.ends_with("_universal.dmg"))
-        .map(|asset| asset.browser_download_url.clone())
+    #[cfg(windows)]
+    {
+        release
+            .assets
+            .iter()
+            .find(|asset| {
+                let name = asset.name.to_ascii_lowercase();
+                name.ends_with(".exe") || name.ends_with(".msi")
+            })
+            .map(|asset| asset.browser_download_url.clone())
+    }
+    #[cfg(not(windows))]
+    {
+        release
+            .assets
+            .iter()
+            .find(|asset| asset.name.ends_with("_universal.dmg"))
+            .map(|asset| asset.browser_download_url.clone())
+    }
 }
 
 /// Pure: turn the GitHub release JSON + the running version into `UpdateInfo`.
@@ -221,6 +235,27 @@ pub async fn download_and_install_update(
         return Err("An update is already in progress".into());
     }
     let _guard = UpdateGuard;
+    #[cfg(windows)]
+    {
+        let installer =
+            tauri::async_runtime::spawn_blocking(move || download_windows_installer(&dmg_url))
+                .await
+                .map_err(|error| error.to_string())??;
+        crate::session_flush::prepare_all(&app_handle).await?;
+        let launched = std::process::Command::new(&installer)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        if let Err(error) = launched {
+            crate::session_flush::release_all(&app_handle);
+            return Err(format!("Failed to launch installer: {error}"));
+        }
+        app_handle.exit(0);
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
     let staged = tauri::async_runtime::spawn_blocking(move || download_and_stage_update(&dmg_url))
         .await
         .map_err(|error| error.to_string())??;
@@ -246,6 +281,28 @@ pub async fn download_and_install_update(
     }
     app_handle.exit(0);
     Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn download_windows_installer(installer_url: &str) -> Result<PathBuf, String> {
+    let tmp_dir = std::env::temp_dir();
+    let extension = if installer_url.to_ascii_lowercase().contains(".msi") {
+        "msi"
+    } else {
+        "exe"
+    };
+    let installer_path = tmp_dir.join(format!("markdowner-update.{extension}"));
+    let status = std::process::Command::new("curl")
+        .args(["-fL", "--silent", "--show-error", "-o"])
+        .arg(&installer_path)
+        .arg(installer_url)
+        .status()
+        .map_err(|error| format!("Failed to run curl: {error}"))?;
+    if !status.success() {
+        return Err(format!("Download failed (curl status {status})"));
+    }
+    Ok(installer_path)
 }
 
 fn download_and_stage_update(dmg_url: &str) -> Result<Option<(PathBuf, PathBuf, PathBuf)>, String> {
@@ -338,10 +395,13 @@ mod tests {
         let info = build_update_info("0.260528.2", &json).unwrap();
         assert!(info.available);
         assert_eq!(info.latest_version, "0.260601.0");
+        #[cfg(not(windows))]
         assert_eq!(
             info.dmg_url.as_deref(),
             Some("https://example.com/Markdowner_0.260601.0_universal.dmg")
         );
+        #[cfg(windows)]
+        assert_eq!(info.dmg_url, None);
     }
 
     #[test]
@@ -383,6 +443,7 @@ mod tests {
             info.release_url
                 .starts_with("https://github.com/channprj/markdowner/releases/tag/")
         );
+        #[cfg(not(windows))]
         assert!(
             info.dmg_url
                 .as_deref()
@@ -438,10 +499,13 @@ mod tests {
         assert!(info.available);
         assert_eq!(info.latest_version, "0.260601.0");
         assert_eq!(info.current_version, "0.260528.2");
+        #[cfg(not(windows))]
         assert_eq!(
             info.dmg_url.as_deref(),
             Some("https://example.com/Markdowner_0.260601.0_universal.dmg")
         );
+        #[cfg(windows)]
+        assert_eq!(info.dmg_url, None);
         assert_eq!(
             info.release_url,
             "https://github.com/channprj/markdowner/releases/tag/v0.260601.0"

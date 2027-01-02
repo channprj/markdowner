@@ -8,11 +8,11 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)
 
-![Platform](https://img.shields.io/badge/platform-macOS-111111)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-111111)
 
 [Website](https://markdowner.chann.dev) · [Download](https://github.com/channprj/markdowner/releases/latest) · [Korean README](./README.ko.md)
 
-Markdowner is a local-first Markdown editor for macOS, built for people who want a polished writing surface without giving up plain `.md` files. It combines WYSIWYG editing, source editing, workspace navigation, and a Rust document core that keeps Markdown as the source of truth.
+Markdowner is a local-first Markdown editor for macOS and Windows, built for people who want a polished writing surface without giving up plain `.md` files. It combines WYSIWYG editing, source editing, workspace navigation, and a Rust document core that keeps Markdown as the source of truth.
 
 The app is also designed to work well as the editor that coding agents and command-line tools can open when they need a human to edit a buffer, review a note, or finish a commit message.
 
@@ -30,7 +30,7 @@ The app is also designed to work well as the editor that coding agents and comma
 
 ## Install
 
-Markdowner currently ships for macOS.
+Markdowner currently ships for macOS. Windows build and install notes are in [docs/windows.md](./docs/windows.md).
 
 Download the latest DMG from:
 
@@ -157,6 +157,7 @@ Recommended local toolchain:
 - pnpm 10+
 - Rust stable
 - Xcode Command Line Tools on macOS
+- Visual Studio Build Tools with the C++ workload, plus WebView2, on Windows
 
 Install dependencies:
 
@@ -316,7 +317,7 @@ Markdowner is usable today as a macOS desktop Markdown editor, with the core wri
 Still planned:
 
 - Developer ID signing and notarization
-- Windows build, test, and release validation
+- Windows release publishing (local Windows builds and installers are documented in [docs/windows.md](./docs/windows.md))
 - richer image asset workflows
 - automated desktop E2E, screenshot regression, and accessibility gates
 

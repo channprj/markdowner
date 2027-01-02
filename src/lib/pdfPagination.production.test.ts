@@ -2,6 +2,7 @@
 
 // @ts-expect-error jsdom does not publish TypeScript declarations.
 import { JSDOM } from 'jsdom';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { build as buildVite } from 'vite';
 
@@ -19,7 +20,7 @@ describe('production PDF pagination runtime', () => {
         write: false,
         minify: 'esbuild',
         lib: {
-          entry: new URL('./pdfPagination.ts', import.meta.url).pathname,
+          entry: fileURLToPath(new URL('./pdfPagination.ts', import.meta.url)),
           formats: ['iife'],
           name: 'PdfPaginationProductionProbe',
         },

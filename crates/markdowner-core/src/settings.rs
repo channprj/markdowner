@@ -263,6 +263,9 @@ pub struct Settings {
     pub terminal_font_size: u32,
     pub terminal_default_path: String,
     pub terminal_start_location: String,
+    /// Windows shell for the built-in terminal: powershell, cmd, or git-bash.
+    /// Empty keeps the platform default (PowerShell on Windows, $SHELL elsewhere).
+    pub terminal_shell: String,
     pub update_check_enabled: bool,
     pub last_update_check_at: Option<u64>,
     pub dismissed_update_version: Option<String>,
@@ -351,6 +354,7 @@ impl Default for Settings {
             terminal_font_size: 13,
             terminal_default_path: String::new(),
             terminal_start_location: "document".to_string(),
+            terminal_shell: String::new(),
             update_check_enabled: true,
             last_update_check_at: None,
             dismissed_update_version: None,

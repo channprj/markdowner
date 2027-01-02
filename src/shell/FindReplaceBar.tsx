@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { FindReplaceOptions } from '@/lib/findReplace';
+import { formatFixedShortcutKeys } from '@/lib/keymap';
 
 interface FindReplaceBarProps {
   query: string;
@@ -262,7 +263,7 @@ export function FindReplaceBar({
               size="sm"
               disabled={replaceDisabled}
               onClick={onReplaceAll}
-              title="Replace All (⌘Enter)"
+              title={`Replace All (${formatFixedShortcutKeys('⌘Enter')})`}
             >
               Replace All
             </Button>

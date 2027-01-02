@@ -10,7 +10,11 @@ pub fn write_pdf_file(
     {
         macos::write_pdf_file(path, html, paper_width_mm, paper_height_mm)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        crate::windows_export::write_pdf_file(path, html, paper_width_mm, paper_height_mm)
+    }
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     {
         let _ = (path, html, paper_width_mm, paper_height_mm);
         Err("PDF export is only supported on macOS".to_string())

@@ -185,8 +185,26 @@ export function parseKeyBinding(descriptor: string): KeyBinding | null {
  * Human-readable macOS-style keys matching the dialog's existing notation:
  * { key:'b', shift:true } → '⌘⇧B'; { key:'f', alt:true } → '⌥⌘F'.
  */
+export function formatFixedShortcutKeys(keys: string): string {
+  const apple =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+  if (apple) return keys;
+  return keys
+    .replace(/⌥/g, 'Alt+')
+    .replace(/⇧/g, 'Shift+')
+    .replace(/⌘/g, 'Ctrl+')
+    .replace(/⌃/g, 'Ctrl+');
+}
+
 export function formatKeyBinding(binding: KeyBinding): string {
   const key = binding.key.length === 1 ? binding.key.toUpperCase() : binding.key;
+  const apple =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+  if (!apple) {
+    return ['Ctrl', binding.alt ? 'Alt' : null, binding.shift ? 'Shift' : null, key]
+      .filter((part): part is string => part !== null)
+      .join('+');
+  }
   return `${binding.alt ? '⌥' : ''}⌘${binding.shift ? '⇧' : ''}${key}`;
 }
 

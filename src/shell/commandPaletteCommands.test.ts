@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { formatFixedShortcutKeys, formatKeyBinding } from '@/lib/keymap';
 import type { Settings } from '@/lib/settings';
 import { CODE_BLOCK_THEMES, DEFAULT_SETTINGS } from '@/lib/settings';
 import {
@@ -87,7 +88,7 @@ describe('buildCommandPaletteCommands', () => {
     expect(command).toMatchObject({
       category: 'View',
       label: 'Toggle AI Feature',
-      shortcut: '⌘⇧A',
+      shortcut: /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘⇧A' : 'Ctrl+Shift+A',
     });
     command?.run?.();
     expect(toggleAiFeature).toHaveBeenCalledTimes(1);
@@ -252,7 +253,7 @@ describe('buildCommandPaletteCommands', () => {
 
     const command = commands.find((candidate) => candidate.id === 'ai.runSelection');
     expect(command?.disabled).toBe(false);
-    expect(command?.shortcut).toBe('⌘⇧I');
+    expect(command?.shortcut).toBe(formatKeyBinding({ key: 'i', shift: true }));
     command?.run?.();
     expect(runAiOnSelection).toHaveBeenCalledTimes(1);
   });
@@ -269,7 +270,9 @@ describe('buildCommandPaletteCommands', () => {
       actions: actions(),
     });
 
-    expect(commands.find((command) => command.id === 'ai.runSelection')?.shortcut).toBe('⌘⇧L');
+    expect(commands.find((command) => command.id === 'ai.runSelection')?.shortcut).toBe(
+      formatKeyBinding({ key: 'l', shift: true }),
+    );
   });
 
   it('shows the effective Document Stats shortcut', () => {
@@ -283,8 +286,10 @@ describe('buildCommandPaletteCommands', () => {
         actions: actions(),
       }).find((command) => command.id === 'app.documentStats')?.shortcut;
 
-    expect(build()).toBe('⌘⇧C');
-    expect(build({ 'view.documentStats': 'mod+shift+u' })).toBe('⌘⇧U');
+    expect(build()).toBe(formatKeyBinding({ key: 'c', shift: true }));
+    expect(build({ 'view.documentStats': 'mod+shift+u' })).toBe(
+      formatKeyBinding({ key: 'u', shift: true }),
+    );
   });
 
   it('runs a local agent for any open document, including a collapsed caret', () => {
@@ -573,7 +578,7 @@ describe('buildCommandPaletteCommands', () => {
     });
     const toggle = normalCommands.find((c) => c.id === 'preferences.toggleTableViewMode');
     expect(toggle?.label).toBe('Table View: Inline (no wrap, scroll)');
-    expect(toggle?.shortcut).toBe('⌘⇧M');
+    expect(toggle?.shortcut).toBe(formatKeyBinding({ key: 'm', shift: true }));
     toggle?.run?.();
     expect(updateSettings).toHaveBeenCalledWith({ ...normal, tableViewMode: 'inline' });
 
@@ -596,8 +601,12 @@ describe('buildCommandPaletteCommands', () => {
       settings: settings(),
       actions: actions(),
     });
-    expect(commands.find((c) => c.id === 'preferences.toggleFocusMode')?.shortcut).toBe('⌘⇧J');
-    expect(commands.find((c) => c.id === 'preferences.toggleWordWrap')?.shortcut).toBe('⌥Z');
+    expect(commands.find((c) => c.id === 'preferences.toggleFocusMode')?.shortcut).toBe(
+      formatKeyBinding({ key: 'j', shift: true }),
+    );
+    expect(commands.find((c) => c.id === 'preferences.toggleWordWrap')?.shortcut).toBe(
+      formatFixedShortcutKeys('⌥Z'),
+    );
   });
 
   it('wires update check and latest-version install commands', () => {
@@ -678,9 +687,9 @@ describe('buildCommandPaletteCommands', () => {
     const focusTerminal = commands.find((command) => command.id === 'terminal.focus');
     const closeTerminal = commands.find((command) => command.id === 'terminal.close');
 
-    expect(focusEditor?.shortcut).toBe('⌥⌘E');
-    expect(focusTerminal?.shortcut).toBe('⌥⌘T');
-    expect(toggleTerminal?.shortcut).toBe('⌃`');
+    expect(focusEditor?.shortcut).toBe(formatFixedShortcutKeys('⌥⌘E'));
+    expect(focusTerminal?.shortcut).toBe(formatFixedShortcutKeys('⌥⌘T'));
+    expect(toggleTerminal?.shortcut).toBe(formatFixedShortcutKeys('⌃`'));
     expect(closeTerminal?.disabled).toBe(false);
 
     focusEditor?.run?.();

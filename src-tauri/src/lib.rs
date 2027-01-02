@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, HashMap},
     env,
     io::{BufRead, BufReader, Read, Write},
-    os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -10,6 +9,8 @@ use std::{
     },
     time::Duration,
 };
+
+use cli_wait_ipc::{CliWaitStream, bind_cli_wait_listener, cli_wait_endpoint, connect_cli_wait};
 
 use base64::Engine as _;
 use markdowner_core::{
@@ -25,6 +26,7 @@ use tauri::{
 use shell_managed_block::ManagedShellBlock;
 
 mod ai;
+mod cli_wait_ipc;
 mod default_handler;
 mod diagnostics;
 mod export_file;
@@ -40,6 +42,12 @@ mod updater;
 mod web_export;
 mod workspace_search;
 mod window_sessions;
+#[cfg(windows)]
+mod windows_export;
+#[cfg(windows)]
+mod windows_integration;
+#[cfg(windows)]
+mod windows_menu;
 use window_sessions::DesktopAppState;
 
 const MENU_COMMAND_EVENT: &str = "markdowner://menu-command";
@@ -248,17 +256,26 @@ const FILE_MENU_COMMANDS: &[MenuCommandDescriptor] = &[
 const VIEW_MENU_COMMANDS: &[MenuCommandDescriptor] = &[
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_WYSIWYG,
+        #[cfg(target_os = "macos")]
         label: "WYSIWYG (⌥1 · ⌘K ⌘W)",
+        #[cfg(not(target_os = "macos"))]
+        label: "WYSIWYG (Alt+1 · Ctrl+K Ctrl+W)",
         accelerator: None,
     },
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_EDITOR,
+        #[cfg(target_os = "macos")]
         label: "Editor (⌥2 · ⌘K ⌘E)",
+        #[cfg(not(target_os = "macos"))]
+        label: "Editor (Alt+2 · Ctrl+K Ctrl+E)",
         accelerator: None,
     },
     MenuCommandDescriptor {
         id: MENU_COMMAND_SET_MODE_SPLITVIEW,
+        #[cfg(target_os = "macos")]
         label: "Split-view (⌥3 · ⌘K ⌘S)",
+        #[cfg(not(target_os = "macos"))]
+        label: "Split-view (Alt+3 · Ctrl+K Ctrl+S)",
         accelerator: None,
     },
 ];
@@ -695,10 +712,17 @@ fn shell_config_path_for_shell(home_dir: &Path, shell: Option<&str>) -> PathBuf 
 }
 
 pub(crate) fn user_home_dir() -> Result<PathBuf, String> {
-    env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| !path.as_os_str().is_empty())
-        .ok_or_else(|| "Could not determine home directory for CLI launcher install".to_string())
+    #[cfg(windows)]
+    {
+        windows_integration::user_home_dir()
+    }
+    #[cfg(not(windows))]
+    {
+        env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|path| !path.as_os_str().is_empty())
+            .ok_or_else(|| "Could not determine home directory for CLI launcher install".to_string())
+    }
 }
 
 fn path_is_macos_app_executable(path: &Path) -> bool {
@@ -713,10 +737,29 @@ fn path_is_macos_app_executable(path: &Path) -> bool {
 }
 
 fn cli_launcher_executable_path() -> PathBuf {
-    env::current_exe()
-        .ok()
-        .filter(|path| path_is_macos_app_executable(path))
-        .unwrap_or_else(|| PathBuf::from(CLI_LAUNCHER_DEFAULT_EXECUTABLE))
+    #[cfg(windows)]
+    {
+        windows_integration::cli_launcher_executable_path()
+    }
+    #[cfg(not(windows))]
+    {
+        env::current_exe()
+            .ok()
+            .filter(|path| path_is_macos_app_executable(path))
+            .unwrap_or_else(|| PathBuf::from(CLI_LAUNCHER_DEFAULT_EXECUTABLE))
+    }
+}
+
+fn cli_binary_install_path() -> PathBuf {
+    #[cfg(windows)]
+    {
+        windows_integration::cli_binary_install_path()
+            .unwrap_or_else(|_| PathBuf::from("mdner.cmd"))
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from(CLI_BINARY_INSTALL_PATH)
+    }
 }
 
 fn double_quote_shell_value(value: &str) -> String {
@@ -860,47 +903,88 @@ fn install_cli_launcher() -> Result<CliLauncherInstallResult, String> {
 
 #[tauri::command]
 fn ctrl_g_launcher_status() -> Result<CtrlGLauncherStatus, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
-    let installed = ctrl_g_launcher_is_installed(&shell_config_path);
+    #[cfg(windows)]
+    {
+        let (shell_config_path, snippet, installed) = windows_integration::ctrl_g_status()?;
+        return Ok(CtrlGLauncherStatus {
+            shell_config_path: shell_config_path.display().to_string(),
+            snippet,
+            installed,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+        let installed = ctrl_g_launcher_is_installed(&shell_config_path);
 
-    Ok(CtrlGLauncherStatus {
-        shell_config_path: shell_config_path.display().to_string(),
-        snippet: CTRL_G_LAUNCHER_SNIPPET.to_string(),
-        installed,
-    })
+        Ok(CtrlGLauncherStatus {
+            shell_config_path: shell_config_path.display().to_string(),
+            snippet: CTRL_G_LAUNCHER_SNIPPET.to_string(),
+            installed,
+        })
+    }
 }
 
 #[tauri::command]
 fn install_ctrl_g_launcher() -> Result<CtrlGLauncherActionResult, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
-    let managed_block = ctrl_g_launcher_managed_block(CTRL_G_LAUNCHER_SNIPPET);
+    #[cfg(windows)]
+    {
+        let (shell_config_path, already_done) = windows_integration::install_ctrl_g()?;
+        return Ok(CtrlGLauncherActionResult {
+            shell_config_path: shell_config_path.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+        let managed_block = ctrl_g_launcher_managed_block(CTRL_G_LAUNCHER_SNIPPET);
 
-    install_ctrl_g_launcher_block(&shell_config_path, &managed_block)
+        install_ctrl_g_launcher_block(&shell_config_path, &managed_block)
+    }
 }
 
 #[tauri::command]
 fn uninstall_ctrl_g_launcher() -> Result<CtrlGLauncherActionResult, String> {
-    let home_dir = user_home_dir()?;
-    let shell = env::var("SHELL").ok();
-    let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
+    #[cfg(windows)]
+    {
+        let (shell_config_path, already_done) = windows_integration::uninstall_ctrl_g()?;
+        return Ok(CtrlGLauncherActionResult {
+            shell_config_path: shell_config_path.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let home_dir = user_home_dir()?;
+        let shell = env::var("SHELL").ok();
+        let shell_config_path = shell_config_path_for_shell(&home_dir, shell.as_deref());
 
-    uninstall_ctrl_g_launcher_block(&shell_config_path)
+        uninstall_ctrl_g_launcher_block(&shell_config_path)
+    }
 }
 
 fn cli_binary_wrapper_script_for_target(target_executable: &Path) -> String {
-    // A tiny POSIX wrapper that forwards all arguments to the app's CLI
-    // binary. The tag comment lets uninstall recognise scripts we own and
-    // avoid clobbering an unrelated /usr/local/bin/mdner that the user (or
-    // a package manager) might have placed there.
-    format!(
-        "#!/bin/sh\n{tag}\nexec \"{target}\" \"$@\"\n",
-        tag = CLI_BINARY_SCRIPT_TAG,
-        target = double_quote_shell_value(&target_executable.to_string_lossy()),
-    )
+    // A tiny wrapper that forwards all arguments to the app's CLI binary.
+    // The tag comment lets uninstall recognise scripts we own and avoid
+    // clobbering an unrelated mdner that the user (or a package manager)
+    // might have placed there.
+    #[cfg(windows)]
+    {
+        windows_integration::wrapper_script(target_executable)
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "#!/bin/sh\n{tag}\nexec \"{target}\" \"$@\"\n",
+            tag = CLI_BINARY_SCRIPT_TAG,
+            target = double_quote_shell_value(&target_executable.to_string_lossy()),
+        )
+    }
 }
 
 fn path_value_contains_dir(raw_path: &std::ffi::OsStr, dir: &Path) -> bool {
@@ -932,6 +1016,9 @@ fn cli_binary_directory_is_in_path(install_path: &Path) -> bool {
 
 fn cli_binary_install_is_ours(install_path: &Path) -> bool {
     match std::fs::read_to_string(install_path) {
+        #[cfg(windows)]
+        Ok(contents) => windows_integration::wrapper_is_ours(&contents),
+        #[cfg(not(windows))]
         Ok(contents) => contents.contains(CLI_BINARY_SCRIPT_TAG),
         Err(_) => false,
     }
@@ -1160,7 +1247,7 @@ fn chrono_nanos_or_zero() -> u128 {
 
 #[tauri::command]
 fn cli_binary_status() -> Result<CliBinaryStatus, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
+    let install_path = cli_binary_install_path();
     let target = cli_launcher_executable_path();
     Ok(CliBinaryStatus {
         installed: install_path.exists() && cli_binary_install_is_ours(&install_path),
@@ -1172,16 +1259,40 @@ fn cli_binary_status() -> Result<CliBinaryStatus, String> {
 
 #[tauri::command]
 fn install_cli_binary() -> Result<CliBinaryActionResult, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
     let target = cli_launcher_executable_path();
-    install_cli_binary_at(&install_path, &target)
+    #[cfg(windows)]
+    {
+        let (install_path, already_done) = windows_integration::install_cli_binary(&target)?;
+        return Ok(CliBinaryActionResult {
+            install_path: install_path.display().to_string(),
+            target_executable: target.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let install_path = cli_binary_install_path();
+        install_cli_binary_at(&install_path, &target)
+    }
 }
 
 #[tauri::command]
 fn uninstall_cli_binary() -> Result<CliBinaryActionResult, String> {
-    let install_path = PathBuf::from(CLI_BINARY_INSTALL_PATH);
     let target = cli_launcher_executable_path();
-    uninstall_cli_binary_at(&install_path, &target)
+    #[cfg(windows)]
+    {
+        let (install_path, already_done) = windows_integration::uninstall_cli_binary()?;
+        return Ok(CliBinaryActionResult {
+            install_path: install_path.display().to_string(),
+            target_executable: target.display().to_string(),
+            already_done,
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let install_path = cli_binary_install_path();
+        uninstall_cli_binary_at(&install_path, &target)
+    }
 }
 
 fn load_desktop_settings(
@@ -1313,6 +1424,257 @@ fn build_app_menu<R: Runtime>(
     menu_builder.build()
 }
 
+#[cfg(windows)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowsMenuEntry {
+    kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shortcut: Option<String>,
+    enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checked: Option<bool>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    items: Vec<WindowsMenuEntry>,
+}
+
+#[cfg(windows)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowsMenuSection {
+    id: &'static str,
+    title: &'static str,
+    access_key: &'static str,
+    items: Vec<WindowsMenuEntry>,
+}
+
+#[cfg(windows)]
+fn windows_shortcut(accelerator: Option<&str>) -> Option<String> {
+    accelerator.map(|value| value.replace("CmdOrCtrl", "Ctrl"))
+}
+
+#[cfg(windows)]
+fn windows_command_entry(
+    id: &str,
+    label: &str,
+    shortcut: Option<String>,
+    enabled: bool,
+) -> WindowsMenuEntry {
+    WindowsMenuEntry {
+        kind: "command",
+        id: Some(id.to_string()),
+        label: Some(label.to_string()),
+        shortcut,
+        enabled,
+        checked: None,
+        items: Vec::new(),
+    }
+}
+
+#[cfg(windows)]
+fn windows_separator() -> WindowsMenuEntry {
+    WindowsMenuEntry {
+        kind: "separator",
+        id: None,
+        label: None,
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: Vec::new(),
+    }
+}
+
+#[cfg(windows)]
+fn windows_app_menu_model_from_snapshot(snapshot: &AppSnapshot) -> Vec<WindowsMenuSection> {
+    let has_document = snapshot.active_document_name.is_some();
+    let has_workspace = snapshot.root_dir.is_some();
+    let mut file_items = Vec::new();
+    for descriptor in FILE_MENU_COMMANDS {
+        let enabled = match descriptor.id {
+            MENU_COMMAND_SAVE_ACTIVE_DOCUMENT
+            | MENU_COMMAND_SAVE_ACTIVE_DOCUMENT_AS
+            | MENU_COMMAND_RELOAD_ACTIVE_DOCUMENT => has_document,
+            _ => true,
+        };
+        file_items.push(windows_command_entry(
+            descriptor.id,
+            descriptor.label,
+            windows_shortcut(descriptor.accelerator),
+            enabled,
+        ));
+    }
+    let recent_items = if snapshot.recent_documents.is_empty() {
+        vec![windows_command_entry(
+            MENU_RECENT_EMPTY_ID,
+            MENU_RECENT_EMPTY_LABEL,
+            None,
+            false,
+        )]
+    } else {
+        snapshot
+            .recent_documents
+            .iter()
+            .map(|path| {
+                windows_command_entry(&recent_document_menu_command(path), path, None, true)
+            })
+            .collect()
+    };
+    file_items.push(WindowsMenuEntry {
+        kind: "submenu",
+        id: Some(MENU_RECENT_ID.to_string()),
+        label: Some(MENU_RECENT_TITLE.to_string()),
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: recent_items,
+    });
+    file_items.push(windows_separator());
+    file_items.push(windows_command_entry(
+        "windows-action:import-theme",
+        "Import CSS…",
+        None,
+        true,
+    ));
+    file_items.push(windows_separator());
+    for (id, label, enabled) in [
+        ("windows-action:export-html", "Export as HTML…", has_document),
+        ("windows-action:export-pdf", "Export as PDF…", has_document),
+        ("windows-action:export-image", "Export as Image…", has_document),
+        (
+            "windows-action:export-workspace-html",
+            "Export All Markdown as HTML…",
+            has_workspace,
+        ),
+        (
+            "windows-action:export-workspace-pdf",
+            "Export All Markdown as PDFs…",
+            has_workspace,
+        ),
+    ] {
+        file_items.push(windows_command_entry(id, label, None, enabled));
+    }
+    file_items.push(windows_separator());
+    file_items.push(windows_command_entry(
+        "windows-action:settings",
+        "Settings",
+        None,
+        true,
+    ));
+
+    let edit_items = vec![
+        windows_command_entry("windows-edit:undo", "Undo", Some("Ctrl+Z".into()), true),
+        windows_command_entry("windows-edit:redo", "Redo", Some("Ctrl+Y".into()), true),
+        windows_separator(),
+        windows_command_entry("windows-edit:cut", "Cut", Some("Ctrl+X".into()), true),
+        windows_command_entry("windows-edit:copy", "Copy", Some("Ctrl+C".into()), true),
+        windows_command_entry("windows-edit:paste", "Paste", Some("Ctrl+V".into()), true),
+        windows_separator(),
+        windows_command_entry(
+            "windows-edit:select-all",
+            "Select All",
+            Some("Ctrl+A".into()),
+            true,
+        ),
+    ];
+
+    let mut view_items = Vec::new();
+    for descriptor in VIEW_MENU_COMMANDS {
+        view_items.push(windows_command_entry(
+            descriptor.id,
+            descriptor.label,
+            windows_shortcut(descriptor.accelerator),
+            true,
+        ));
+    }
+    view_items.push(windows_separator());
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-light".into()),
+        label: Some("Light".into()),
+        shortcut: None,
+        enabled: true,
+        checked: Some(snapshot.theme.kind() == ThemeKind::BuiltInLight),
+        items: Vec::new(),
+    });
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-dark".into()),
+        label: Some("Dark".into()),
+        shortcut: None,
+        enabled: true,
+        checked: Some(snapshot.theme.kind() == ThemeKind::BuiltInDark),
+        items: Vec::new(),
+    });
+    view_items.push(WindowsMenuEntry {
+        kind: "radio",
+        id: Some("windows-action:theme-system".into()),
+        label: Some("System".into()),
+        shortcut: None,
+        enabled: true,
+        checked: None,
+        items: Vec::new(),
+    });
+    view_items.push(windows_separator());
+    view_items.push(windows_command_entry(
+        "windows-action:keyboard-shortcuts",
+        "Show Keyboard Shortcuts",
+        Some("Ctrl+/".into()),
+        true,
+    ));
+
+    vec![
+        WindowsMenuSection {
+            id: MENU_FILE_ID,
+            title: MENU_FILE_TITLE,
+            access_key: "F",
+            items: file_items,
+        },
+        WindowsMenuSection {
+            id: MENU_EDIT_ID,
+            title: MENU_EDIT_TITLE,
+            access_key: "E",
+            items: edit_items,
+        },
+        WindowsMenuSection {
+            id: "view",
+            title: MENU_VIEW_TITLE,
+            access_key: "V",
+            items: view_items,
+        },
+    ]
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn windows_app_menu_model(
+    window: WebviewWindow,
+    state: State<'_, DesktopAppState>,
+) -> Result<Vec<WindowsMenuSection>, String> {
+    with_backend(state, window, |backend| {
+        Ok(windows_app_menu_model_from_snapshot(&backend.snapshot()))
+    })
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn dispatch_app_menu_command(app: AppHandle, command: String) -> Result<(), String> {
+    let Some(command) = menu_command_from_id(&command) else {
+        return Err(format!("Unknown menu command: {command}"));
+    };
+    emit_menu_command(&app, command);
+    Ok(())
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn read_clipboard_text() -> Result<String, String> {
+    windows_integration::read_clipboard_text()
+}
+
 fn menu_command_from_id(id: &str) -> Option<String> {
     if id.starts_with(MENU_COMMAND_OPEN_RECENT_DOCUMENT_PREFIX) {
         return Some(id.to_string());
@@ -1374,6 +1736,8 @@ fn sync_app_menu<R: Runtime>(app: &AppHandle<R>, backend: &DesktopBackend) {
 
     if let Ok(menu) = build_app_menu(app, &snapshot.recent_documents) {
         let _ = app.set_menu(menu);
+        #[cfg(windows)]
+        windows_menu::hide_all_menus(app);
     }
 }
 
@@ -1461,10 +1825,8 @@ where
 // crashed). Cold starts spawn the GUI detached first, then connect.
 // ---------------------------------------------------------------------------
 
-const CLI_WAIT_SOCKET_FILE: &str = "dev.chann.markdowner.cli-wait.sock";
-
 /// Open streams blocked on `--wait`, keyed by the canonical document path.
-struct PendingCliWaits(Mutex<HashMap<String, Vec<UnixStream>>>);
+struct PendingCliWaits(Mutex<HashMap<String, Vec<CliWaitStream>>>);
 
 const EXTERNAL_OPEN_REQUESTED_EVENT: &str = "markdowner://external-open-requested";
 
@@ -1546,7 +1908,7 @@ fn take_pending_external_opens(
 }
 
 fn cli_wait_socket_path() -> PathBuf {
-    env::temp_dir().join(CLI_WAIT_SOCKET_FILE)
+    cli_wait_endpoint()
 }
 
 /// Canonical key for a waited-on path. macOS aliases like `/tmp` →
@@ -1572,8 +1934,8 @@ fn parse_cli_wait_invocation<I: Iterator<Item = String>>(args: I) -> Option<Stri
     if wait { paths.into_iter().next() } else { None }
 }
 
-fn connect_cli_wait_socket(socket_path: &Path) -> Option<UnixStream> {
-    if let Ok(stream) = UnixStream::connect(socket_path) {
+fn connect_cli_wait_socket(socket_path: &Path) -> Option<CliWaitStream> {
+    if let Some(stream) = connect_cli_wait(socket_path) {
         return Some(stream);
     }
     // Cold start: spawn the GUI detached (no args — the path travels over
@@ -1587,7 +1949,7 @@ fn connect_cli_wait_socket(socket_path: &Path) -> Option<UnixStream> {
     }
     for _ in 0..50 {
         std::thread::sleep(Duration::from_millis(200));
-        if let Ok(stream) = UnixStream::connect(socket_path) {
+        if let Some(stream) = connect_cli_wait(socket_path) {
             return Some(stream);
         }
     }
@@ -1614,24 +1976,21 @@ fn run_cli_wait_client(raw_path: &str, cwd: Option<&Path>) -> i32 {
 
 fn spawn_cli_wait_listener(app_handle: AppHandle) {
     let socket_path = cli_wait_socket_path();
-    let _ = std::fs::remove_file(&socket_path);
-    let listener = match UnixListener::bind(&socket_path) {
+    let listener = match bind_cli_wait_listener(&socket_path) {
         Ok(listener) => listener,
         Err(error) => {
             eprintln!("markdowner: could not bind the CLI wait socket: {error}");
             return;
         }
     };
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let handle = app_handle.clone();
-            std::thread::spawn(move || handle_cli_wait_connection(handle, stream));
-        }
+    std::thread::spawn(move || loop {
+        let Ok(stream) = listener.accept() else { continue };
+        let handle = app_handle.clone();
+        std::thread::spawn(move || handle_cli_wait_connection(handle, stream));
     });
 }
 
-fn handle_cli_wait_connection(app_handle: AppHandle, stream: UnixStream) {
+fn handle_cli_wait_connection(app_handle: AppHandle, stream: CliWaitStream) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let mut line = String::new();
@@ -1671,7 +2030,7 @@ fn complete_cli_wait(path: String, pending: State<'_, PendingCliWaits>) {
     {
         for mut stream in streams {
             let _ = stream.write_all(b"done\n");
-            let _ = stream.shutdown(std::net::Shutdown::Both);
+            let _ = stream.shutdown_both();
         }
     }
 }
@@ -1774,6 +2133,8 @@ fn build_document_window(app_handle: &AppHandle, label: &str, fresh: bool) -> Re
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    #[cfg(windows)]
+    windows_menu::hide_window_menu(&window);
     Ok(())
 }
 
@@ -2502,6 +2863,8 @@ pub fn run() {
             if let Some(command) = menu_command_from_id(event.id().as_ref()) {
                 emit_menu_command(app, command);
             }
+            #[cfg(windows)]
+            windows_menu::hide_focused_menu(app);
         })
         .setup(move |app| {
             let session_store = Some(session_store_path(app.handle())?);
@@ -2536,6 +2899,8 @@ pub fn run() {
                 .unwrap_or_default();
             let menu = build_app_menu(app.handle(), &initial_recent_documents)?;
             app.set_menu(menu)?;
+            #[cfg(windows)]
+            windows_menu::install(app.handle());
             app.manage(state);
             app.manage(PendingCliWaits(Mutex::new(HashMap::new())));
             app.manage(terminal::TerminalState::new());
@@ -2551,6 +2916,13 @@ pub fn run() {
                 build_document_window(app.handle(), &label, false).map_err(std::io::Error::other)?;
             }
             spawn_cli_wait_listener(app.handle().clone());
+            #[cfg(windows)]
+            {
+                let target = cli_launcher_executable_path();
+                if let Err(error) = windows_integration::install_cli_binary(&target) {
+                    eprintln!("Could not install the mdner CLI: {error}");
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2608,6 +2980,20 @@ pub fn run() {
             session_flush::complete_session_flush,
             hide_app_or_window,
             close_window_keep_app,
+            #[cfg(windows)]
+            windows_menu::hide_windows_menu,
+            #[cfg(windows)]
+            windows_menu::toggle_windows_menu,
+            #[cfg(windows)]
+            windows_menu::open_windows_menu,
+            #[cfg(windows)]
+            windows_menu::windows_menu_visible,
+            #[cfg(windows)]
+            windows_app_menu_model,
+            #[cfg(windows)]
+            dispatch_app_menu_command,
+            #[cfg(windows)]
+            read_clipboard_text,
             terminal::terminal_start,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -2694,7 +3080,10 @@ pub fn run() {
             // eligible app — makes the activation stick.
             if let tauri::RunEvent::Ready = &event {
                 focus_main_window(app_handle);
+                #[cfg(windows)]
+                windows_menu::hide_all_menus(app_handle);
             }
+            #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &event {
                 let paths = urls
                     .iter()
@@ -2969,12 +3358,24 @@ mod tests {
 
     #[test]
     fn path_value_contains_dir_matches_exact_entries_only() {
+        #[cfg(windows)]
+        let raw = std::ffi::OsString::from(r"C:\Windows;C:\Markdowner\bin;C:\Tools");
+        #[cfg(not(windows))]
         let raw = std::ffi::OsString::from("/usr/bin:/usr/local/bin:/opt/homebrew/bin");
 
-        assert!(path_value_contains_dir(&raw, Path::new("/usr/local/bin")));
-        // Prefixes and unrelated entries must not match.
-        assert!(!path_value_contains_dir(&raw, Path::new("/usr/local")));
-        assert!(!path_value_contains_dir(&raw, Path::new("/usr/local/bin2")));
+        #[cfg(windows)]
+        {
+            assert!(path_value_contains_dir(&raw, Path::new(r"C:\Markdowner\bin")));
+            assert!(!path_value_contains_dir(&raw, Path::new(r"C:\Markdowner")));
+            assert!(!path_value_contains_dir(&raw, Path::new(r"C:\Markdowner\bin2")));
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(path_value_contains_dir(&raw, Path::new("/usr/local/bin")));
+            // Prefixes and unrelated entries must not match.
+            assert!(!path_value_contains_dir(&raw, Path::new("/usr/local")));
+            assert!(!path_value_contains_dir(&raw, Path::new("/usr/local/bin2")));
+        }
     }
 
     #[test]
@@ -3042,11 +3443,20 @@ mod tests {
             "/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop",
         ));
 
-        assert!(script.starts_with("#!/bin/sh\n"));
-        assert!(script.contains(CLI_BINARY_SCRIPT_TAG));
-        assert!(script.contains(
-            "exec \"/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop\" \"$@\""
-        ));
+        #[cfg(windows)]
+        {
+            assert!(script.contains("rem markdowner-cli-wrapper"));
+            assert!(script.starts_with("@echo off"));
+            assert!(script.contains("markdowner-desktop"));
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(script.contains(CLI_BINARY_SCRIPT_TAG));
+            assert!(script.starts_with("#!/bin/sh\n"));
+            assert!(script.contains(
+                "exec \"/Applications/Markdowner.app/Contents/MacOS/markdowner-desktop\" \"$@\""
+            ));
+        }
     }
 
     #[test]
@@ -3060,6 +3470,9 @@ mod tests {
         assert!(!result.already_done);
         assert_eq!(result.install_path, install_path.display().to_string());
         let contents = fs::read_to_string(&install_path).unwrap();
+        #[cfg(windows)]
+        assert!(contents.contains("rem markdowner-cli-wrapper"));
+        #[cfg(not(windows))]
         assert!(contents.contains(CLI_BINARY_SCRIPT_TAG));
         assert!(contents.contains("markdowner-desktop"));
 
@@ -3436,6 +3849,33 @@ mod tests {
         assert_eq!(backend.snapshot().mode, markdowner_core::EditorMode::Editor);
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_menu_model_reuses_native_file_and_view_labels() {
+        let snapshot = DesktopBackend::new(None).snapshot();
+        let model = super::windows_app_menu_model_from_snapshot(&snapshot);
+        assert_eq!(
+            model.iter().map(|section| section.title).collect::<Vec<_>>(),
+            vec!["File", "Edit", "View"]
+        );
+        let file_labels = model[0]
+            .items
+            .iter()
+            .filter_map(|item| item.label.clone())
+            .collect::<Vec<_>>();
+        for descriptor in FILE_MENU_COMMANDS {
+            assert!(file_labels.iter().any(|label| label == descriptor.label));
+        }
+        let view_labels = model[2]
+            .items
+            .iter()
+            .filter_map(|item| item.label.clone())
+            .collect::<Vec<_>>();
+        for descriptor in VIEW_MENU_COMMANDS {
+            assert!(view_labels.iter().any(|label| label == descriptor.label));
+        }
+    }
+
     #[test]
     fn app_menu_descriptors_cover_file_and_view_commands() {
         assert_eq!(MENU_FILE_TITLE, "File");
@@ -3482,9 +3922,18 @@ mod tests {
                 .map(|descriptor| descriptor.label)
                 .collect::<Vec<_>>(),
             vec![
+                #[cfg(target_os = "macos")]
                 "WYSIWYG (⌥1 · ⌘K ⌘W)",
+                #[cfg(target_os = "macos")]
                 "Editor (⌥2 · ⌘K ⌘E)",
+                #[cfg(target_os = "macos")]
                 "Split-view (⌥3 · ⌘K ⌘S)",
+                #[cfg(not(target_os = "macos"))]
+                "WYSIWYG (Alt+1 · Ctrl+K Ctrl+W)",
+                #[cfg(not(target_os = "macos"))]
+                "Editor (Alt+2 · Ctrl+K Ctrl+E)",
+                #[cfg(not(target_os = "macos"))]
+                "Split-view (Alt+3 · Ctrl+K Ctrl+S)",
             ]
         );
     }

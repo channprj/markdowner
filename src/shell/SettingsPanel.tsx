@@ -59,6 +59,7 @@ import {
 import { openExternalUrlInNewWindow, setDevtoolsOpen } from '@/lib/desktop';
 import type { UpdateInfo } from '@/lib/updateCheck';
 import type { InlineStyleTone } from '@/lib/inlineStylePalette';
+import { fileManagerName, isApplePlatform } from '@/lib/platform';
 import { OpenRouterSettings } from '@/features/ai/OpenRouterSettings';
 import { LocalAgentSettings } from '@/features/ai/localAgents/LocalAgentSettings';
 import { InlineStyleColorSettings } from './InlineStyleColorSettings';
@@ -359,7 +360,9 @@ export function SettingsPanel({
       setDefaultAppMessage(
         status?.isDefault
           ? 'Markdowner is now the default app for Markdown files.'
-          : 'Default app request was sent. macOS may take a moment to refresh Finder.',
+          : isApplePlatform()
+            ? 'Default app request was sent. macOS may take a moment to refresh Finder.'
+            : 'Default app request was sent. Confirm Markdowner in Windows Default Apps if File Explorer still opens another app.',
       );
     } catch (error) {
       const text = typeof error === 'string' ? error : (error as Error)?.message ?? '';
@@ -572,7 +575,7 @@ export function SettingsPanel({
             </span>
           </div>
           <p className="text-sm text-muted-foreground">
-            Make Markdowner the app Finder opens when you double-click{' '}
+            Make Markdowner the app {fileManagerName()} opens when you double-click{' '}
             <code className="font-mono text-xs">.md</code> and{' '}
             <code className="font-mono text-xs">.markdown</code> files.
           </p>
@@ -619,7 +622,7 @@ export function SettingsPanel({
           </div>
           {defaultMdHandler?.supported === false ? (
             <p className="text-xs text-muted-foreground">
-              Default app registration is available in the installed macOS app.
+              Default app registration is available in the installed desktop app.
             </p>
           ) : null}
           <p
@@ -651,8 +654,9 @@ export function SettingsPanel({
             <code className="font-mono text-xs">{cliBinary.installPath}</code> so you can run{' '}
             <code className="font-mono text-xs">mdner README.md</code> or{' '}
             <code className="font-mono text-xs">mdner project-folder</code> from the terminal.
-            Writing to <code className="font-mono text-xs">/usr/local/bin</code> usually requires an
-            administrator password.
+            {/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+              ? ' Writing to /usr/local/bin usually requires an administrator password.'
+              : ' The installer also adds that folder to your user PATH.'}
           </p>
           <div
             data-testid="settings-cli-binary-path"
@@ -696,9 +700,9 @@ export function SettingsPanel({
           </div>
           {!cliBinary.inPath ? (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              Heads up: <code className="font-mono">/usr/local/bin</code> doesn't appear in your{' '}
-              <code className="font-mono">PATH</code>. Add it to your shell rc to use{' '}
-              <code className="font-mono">mdner</code> directly.
+              Heads up: <code className="font-mono">{cliBinary.installPath}</code> doesn't appear in your{' '}
+              <code className="font-mono">PATH</code>. Open a new terminal after installing, or add
+              the folder to PATH to use <code className="font-mono">mdner</code> directly.
             </p>
           ) : null}
           <p
@@ -1369,8 +1373,9 @@ export function SettingsPanel({
               <Label htmlFor="developer-mode" className="flex flex-col items-start gap-1 text-left">
                 <span>Developer Mode</span>
                 <span className="text-xs font-normal leading-relaxed text-muted-foreground">
-                  Enables React Grab and the Open DevTools button. Press Opt+C, then click an
-                  element to copy its component and source context.
+                  Enables React Grab and the Open DevTools button. Press{' '}
+                  {isApplePlatform() ? 'Opt+C' : 'Alt+C'}, then click an element to copy its
+                  component and source context.
                 </span>
               </Label>
               <Switch
@@ -1388,13 +1393,17 @@ export function SettingsPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => void handleOpenDevTools()}
-                  title="Open the web inspector (Cmd+Opt+I)"
+                  title={
+                    /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+                      ? 'Open the web inspector (Cmd+Opt+I)'
+                      : 'Open the web inspector (Ctrl+Alt+I)'
+                  }
                 >
                   <Terminal className="size-3.5" aria-hidden="true" />
                   Open DevTools
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  React Grab: Opt+C, then click a UI element.
+                  React Grab: {isApplePlatform() ? 'Opt+C' : 'Alt+C'}, then click a UI element.
                 </span>
               </div>
             ) : null}
@@ -1554,6 +1563,28 @@ export function SettingsPanel({
             </ToggleGroup>
           </div>
 
+          {typeof navigator !== 'undefined' && !/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? (
+            <div className={inputFieldClass}>
+              <Label htmlFor="terminal-shell" className="flex flex-col items-start gap-0.5 text-left text-sm">
+                <span>Terminal Shell</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  PowerShell, Command Prompt, or Git Bash
+                </span>
+              </Label>
+              <select
+                id="terminal-shell"
+                aria-label="Terminal Shell"
+                className={inputControlClass}
+                value={settings.terminalShell || 'powershell'}
+                onChange={(event) => handleSettingChange('terminalShell', event.target.value)}
+              >
+                <option value="powershell">PowerShell</option>
+                <option value="cmd">Command Prompt</option>
+                <option value="git-bash">Git Bash</option>
+              </select>
+            </div>
+          ) : null}
+
           <div className={inputFieldClass}>
             <Label htmlFor="terminal-default-path" className="flex flex-col items-start gap-0.5 text-left text-sm">
               <span>Terminal Default Path</span>
@@ -1565,7 +1596,7 @@ export function SettingsPanel({
               id="terminal-default-path"
               aria-label="Terminal Default Path"
               type="text"
-              placeholder="/path/to/project"
+              placeholder={isApplePlatform() ? '/path/to/project' : 'C:\\path\\to\\project'}
               className={inputControlClass}
               value={settings.terminalDefaultPath}
               onChange={(event) =>

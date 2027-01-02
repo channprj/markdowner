@@ -461,6 +461,7 @@ export async function startTerminal(input: {
   cwd: string | null;
   cols: number;
   rows: number;
+  shell?: string | null;
 }): Promise<TerminalSession> {
   return invoke<TerminalSession>('terminal_start', input);
 }

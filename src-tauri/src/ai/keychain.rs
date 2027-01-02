@@ -157,7 +157,112 @@ fn keychain_error(error: security_framework::base::Error) -> AiError {
     )
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+impl CredentialStore for SystemCredentialStore {
+    fn get(&self, service: &str, account: &str) -> Result<Option<Vec<u8>>, AiError> {
+        windows_credential_get(&credential_target(service, account))
+    }
+
+    fn set(&self, service: &str, account: &str, secret: &[u8]) -> Result<(), AiError> {
+        windows_credential_set(&credential_target(service, account), secret)
+    }
+
+    fn delete(&self, service: &str, account: &str) -> Result<(), AiError> {
+        windows_credential_delete(&credential_target(service, account))
+    }
+}
+
+#[cfg(windows)]
+fn credential_target(service: &str, account: &str) -> String {
+    format!("{service}/{account}")
+}
+
+#[cfg(windows)]
+fn windows_credential_get(target: &str) -> Result<Option<Vec<u8>>, AiError> {
+    use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
+    use windows_sys::Win32::Security::Credentials::{
+        CRED_TYPE_GENERIC, CREDENTIALW, CredFree, CredReadW,
+    };
+
+    let target_wide: Vec<u16> = target.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut credential: *mut CREDENTIALW = std::ptr::null_mut();
+    let ok = unsafe { CredReadW(target_wide.as_ptr(), CRED_TYPE_GENERIC, 0, &mut credential) };
+    if ok == 0 {
+        let error = unsafe { GetLastError() };
+        if error == ERROR_NOT_FOUND {
+            return Ok(None);
+        }
+        return Err(AiError::new(
+            "keychain_error",
+            format!("Windows Credential Manager could not complete the request ({error})."),
+        ));
+    }
+    let secret = unsafe {
+        let cred = &*credential;
+        let bytes = std::slice::from_raw_parts(cred.CredentialBlob, cred.CredentialBlobSize as usize)
+            .to_vec();
+        CredFree(credential.cast());
+        bytes
+    };
+    Ok(Some(secret))
+}
+
+#[cfg(windows)]
+fn windows_credential_set(target: &str, secret: &[u8]) -> Result<(), AiError> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::Security::Credentials::{
+        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredWriteW,
+    };
+
+    let mut target_wide: Vec<u16> = target.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut user_wide: Vec<u16> = "markdowner".encode_utf16().chain(std::iter::once(0)).collect();
+    let mut blob = secret.to_vec();
+    let credential = CREDENTIALW {
+        Flags: 0,
+        Type: CRED_TYPE_GENERIC,
+        TargetName: target_wide.as_mut_ptr(),
+        Comment: std::ptr::null_mut(),
+        LastWritten: unsafe { std::mem::zeroed() },
+        CredentialBlobSize: blob.len() as u32,
+        CredentialBlob: blob.as_mut_ptr(),
+        Persist: CRED_PERSIST_LOCAL_MACHINE,
+        AttributeCount: 0,
+        Attributes: std::ptr::null_mut(),
+        TargetAlias: std::ptr::null_mut(),
+        UserName: user_wide.as_mut_ptr(),
+    };
+    let ok = unsafe { CredWriteW(&credential, 0) };
+    if ok == 0 {
+        let error = unsafe { GetLastError() };
+        return Err(AiError::new(
+            "keychain_error",
+            format!("Windows Credential Manager could not complete the request ({error})."),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn windows_credential_delete(target: &str) -> Result<(), AiError> {
+    use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
+    use windows_sys::Win32::Security::Credentials::{CRED_TYPE_GENERIC, CredDeleteW};
+
+    let target_wide: Vec<u16> = target.encode_utf16().chain(std::iter::once(0)).collect();
+    let ok = unsafe { CredDeleteW(target_wide.as_ptr(), CRED_TYPE_GENERIC, 0) };
+    if ok == 0 {
+        let error = unsafe { GetLastError() };
+        if error == ERROR_NOT_FOUND {
+            return Ok(());
+        }
+        return Err(AiError::new(
+            "keychain_error",
+            format!("Windows Credential Manager could not complete the request ({error})."),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(all(not(target_os = "macos"), not(windows)))]
 impl CredentialStore for SystemCredentialStore {
     fn get(&self, _service: &str, _account: &str) -> Result<Option<Vec<u8>>, AiError> {
         Err(AiError::new(

@@ -118,6 +118,7 @@ export interface Settings extends InlineStyleColorSettings {
   terminalFontSize: number;
   terminalDefaultPath: string;
   terminalStartLocation: TerminalStartLocation;
+  terminalShell: string;
   updateCheckEnabled: boolean;
   lastUpdateCheckAt: number | null;
   dismissedUpdateVersion: string | null;
@@ -192,7 +193,10 @@ export interface CtrlGLauncherActionResult {
   alreadyDone: boolean;
 }
 
-export const CLI_BINARY_INSTALL_PATH = '/usr/local/bin/mdner';
+export const CLI_BINARY_INSTALL_PATH =
+  typeof navigator !== 'undefined' && !/Mac|iPhone|iPad|iPod/.test(navigator.platform)
+    ? '%LOCALAPPDATA%\\Markdowner\\bin\\mdner.cmd'
+    : '/usr/local/bin/mdner';
 export const DEFAULT_AI_MODEL = 'z-ai/glm-5.3-flash';
 export const AI_MODEL_DEFAULTS_VERSION = 3;
 const LEGACY_DEFAULT_AI_MODEL = 'z-ai/glm-5.2';
@@ -282,6 +286,7 @@ export const DEFAULT_SETTINGS: Settings = {
   terminalFontSize: 13,
   terminalDefaultPath: '',
   terminalStartLocation: 'document',
+  terminalShell: '',
   updateCheckEnabled: true,
   lastUpdateCheckAt: null,
   dismissedUpdateVersion: null,
@@ -580,6 +585,11 @@ function normalizeSettings(value: Partial<Settings> | null | undefined): {
   merged.terminalStartLocation = normalizeTerminalStartLocation(
     merged.terminalStartLocation,
   );
+  if (typeof merged.terminalShell !== 'string') {
+    merged.terminalShell = DEFAULT_SETTINGS.terminalShell;
+  } else {
+    merged.terminalShell = merged.terminalShell.trim();
+  }
   if (typeof merged.updateCheckEnabled !== 'boolean') {
     merged.updateCheckEnabled = DEFAULT_SETTINGS.updateCheckEnabled;
   }

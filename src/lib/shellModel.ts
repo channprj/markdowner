@@ -1,5 +1,6 @@
 import type { EditorMode, ThemeKind } from './desktop';
 import type { DocumentTab } from './documentTabs';
+import { formatFixedShortcutKeys } from './keymap';
 import { formatEditorMode, formatThemeLabel } from './shellDisplay';
 import { displayFileName, displayWorkspacePath } from './workspaceTree';
 
@@ -221,5 +222,9 @@ export function buildStatusBarModel({
 }
 
 function shortcutLabelForTabIndex(index: number): string | null {
-  return index < 9 ? `⌘${index + 1}` : index === 9 ? '⌘0' : null;
+  return index < 9
+    ? formatFixedShortcutKeys(`⌘${index + 1}`)
+    : index === 9
+      ? formatFixedShortcutKeys('⌘0')
+      : null;
 }

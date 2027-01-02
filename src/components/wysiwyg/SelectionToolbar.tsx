@@ -10,6 +10,7 @@ import {
   Strikethrough,
 } from 'lucide-react';
 
+import { formatModShortcut } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { publishEditorEvent, subscribeEditorEvent } from '@/lib/editorEvents';
 import { useEditorSurfaceClamp } from './useEditorSurfaceClamp';
@@ -240,7 +241,7 @@ export function SelectionToolbar({
     >
       <ToolbarButton
         label="Bold"
-        shortcut="Cmd+B"
+        shortcut={formatModShortcut('B')}
         active={isActive('bold')}
         onClick={toggle('bold')}
       >
@@ -248,7 +249,7 @@ export function SelectionToolbar({
       </ToolbarButton>
       <ToolbarButton
         label="Italic"
-        shortcut="Cmd+I"
+        shortcut={formatModShortcut('I')}
         active={isActive('italic')}
         onClick={toggle('italic')}
       >
@@ -256,7 +257,7 @@ export function SelectionToolbar({
       </ToolbarButton>
       <ToolbarButton
         label="Strikethrough"
-        shortcut="Cmd+Shift+X"
+        shortcut={formatModShortcut('Shift+X')}
         active={isActive('strike')}
         onClick={toggle('strike')}
       >
@@ -264,7 +265,7 @@ export function SelectionToolbar({
       </ToolbarButton>
       <ToolbarButton
         label="Inline code"
-        shortcut="Cmd+E"
+        shortcut={formatModShortcut('E')}
         active={isActive('code')}
         onClick={toggle('code')}
       >

@@ -29,9 +29,10 @@ describe('keymap descriptors', () => {
   });
 
   it('formats bindings using the dialog notation', () => {
-    expect(formatKeyBinding({ key: 'b', shift: true })).toBe('⌘⇧B');
-    expect(formatKeyBinding({ key: 'f', alt: true })).toBe('⌥⌘F');
-    expect(formatKeyBinding({ key: ',' })).toBe('⌘,');
+    const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    expect(formatKeyBinding({ key: 'b', shift: true })).toBe(apple ? '⌘⇧B' : 'Ctrl+Shift+B');
+    expect(formatKeyBinding({ key: 'f', alt: true })).toBe(apple ? '⌥⌘F' : 'Ctrl+Alt+F');
+    expect(formatKeyBinding({ key: ',' })).toBe(apple ? '⌘,' : 'Ctrl+,');
   });
 
   it('formats rebindable commands for aria-keyshortcuts', () => {

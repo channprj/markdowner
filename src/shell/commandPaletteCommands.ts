@@ -6,7 +6,8 @@ import {
   type Settings,
 } from '@/lib/settings';
 import { EDITOR_MODE_OPTIONS } from '@/lib/shellDisplay';
-import { formatKeyBinding, resolveShellBindings } from '@/lib/keymap';
+import { formatFixedShortcutKeys, formatKeyBinding, resolveShellBindings } from '@/lib/keymap';
+import { fileManagerName } from '@/lib/platform';
 import type { CommandPaletteCommand } from './CommandPalette';
 
 export type CommandPaletteActions = {
@@ -110,28 +111,28 @@ export function buildCommandPaletteCommands(
       id: 'file.new',
       category: 'File',
       label: 'New Document',
-      shortcut: '⌘N',
+      shortcut: formatFixedShortcutKeys('⌘N'),
       run: actions.newDocument,
     },
     {
       id: 'file.open',
       category: 'File',
       label: 'Open File…',
-      shortcut: '⌘O',
+      shortcut: formatFixedShortcutKeys('⌘O'),
       run: actions.openDocument,
     },
     {
       id: 'file.openWorkspace',
       category: 'File',
       label: 'Open Workspace…',
-      shortcut: '⌘⇧O',
+      shortcut: formatFixedShortcutKeys('⌘⇧O'),
       run: actions.openWorkspace,
     },
     {
       id: 'file.save',
       category: 'File',
       label: 'Save',
-      shortcut: '⌘S',
+      shortcut: formatFixedShortcutKeys('⌘S'),
       disabled: !activeDocumentOpen,
       run: actions.save,
     },
@@ -139,7 +140,7 @@ export function buildCommandPaletteCommands(
       id: 'file.saveAs',
       category: 'File',
       label: 'Save As…',
-      shortcut: '⌘⇧S',
+      shortcut: formatFixedShortcutKeys('⌘⇧S'),
       disabled: !activeDocumentOpen,
       run: actions.saveAs,
     },
@@ -188,14 +189,14 @@ export function buildCommandPaletteCommands(
     {
       id: 'file.revealInFinder',
       category: 'File',
-      label: 'Open Current File Location in Finder',
+      label: `Open Current File Location in ${fileManagerName()}`,
       disabled: !hasActiveDocumentPath,
       run: actions.revealActiveFileInFinder,
     },
     {
       id: 'file.revealProjectInFinder',
       category: 'File',
-      label: 'Open Current Project Location in Finder',
+      label: `Open Current Project Location in ${fileManagerName()}`,
       disabled: !hasWorkspaceRoot,
       run: actions.revealProjectInFinder,
     },
@@ -203,7 +204,7 @@ export function buildCommandPaletteCommands(
       id: 'view.toggleSidebar',
       category: 'View',
       label: 'Toggle Sidebar',
-      shortcut: '⌘⇧B',
+      shortcut: formatFixedShortcutKeys('⌘⇧B'),
       run: actions.toggleSidebar,
     },
     ...(aiEditingAvailable
@@ -211,7 +212,7 @@ export function buildCommandPaletteCommands(
           id: 'view.toggleAiFeature',
           category: 'View',
           label: 'Toggle AI Feature',
-          shortcut: '⌘⇧A',
+          shortcut: formatFixedShortcutKeys('⌘⇧A'),
           run: actions.toggleAiFeature,
         }]
       : []),
@@ -219,7 +220,7 @@ export function buildCommandPaletteCommands(
       id: 'view.showExplorer',
       category: 'View',
       label: 'Show Explorer',
-      shortcut: '⌘⇧E',
+      shortcut: formatFixedShortcutKeys('⌘⇧E'),
       run: () => {
         actions.showExplorerPanel();
         actions.focusExplorerTree();
@@ -229,28 +230,28 @@ export function buildCommandPaletteCommands(
       id: 'view.toggleOutline',
       category: 'View',
       label: 'Toggle Outline',
-      shortcut: '⌘⇧D',
+      shortcut: formatFixedShortcutKeys('⌘⇧D'),
       run: actions.toggleOutline,
     },
     {
       id: 'view.quickOpen',
       category: 'View',
       label: 'Quick Open File…',
-      shortcut: '⌘P',
+      shortcut: formatFixedShortcutKeys('⌘P'),
       run: actions.openQuickOpen,
     },
     {
       id: 'view.searchInFiles',
       category: 'View',
       label: 'Search: Find in Files',
-      shortcut: '⌘⇧F',
+      shortcut: formatFixedShortcutKeys('⌘⇧F'),
       run: actions.focusSearchPanel,
     },
     {
       id: 'view.findInFile',
       category: 'View',
       label: 'Find in Current File',
-      shortcut: '⌘F',
+      shortcut: formatFixedShortcutKeys('⌘F'),
       disabled: !activeDocumentOpen,
       run: () => actions.openFindReplace(false),
     },
@@ -258,14 +259,14 @@ export function buildCommandPaletteCommands(
       id: 'view.focusEditor',
       category: 'View',
       label: 'Focus Editor',
-      shortcut: '⌥⌘E',
+      shortcut: formatFixedShortcutKeys('⌥⌘E'),
       run: actions.focusEditor,
     },
     ...EDITOR_MODE_OPTIONS.map((option) => ({
       id: `view.mode.${option.mode}`,
       category: 'View',
       label: `Mode: ${option.label}`,
-      shortcut: option.shortcutSymbol,
+      shortcut: formatFixedShortcutKeys(option.shortcutSymbol),
       run: () => actions.setMode(option.mode),
     })),
     ...(aiEditingAvailable
@@ -291,7 +292,7 @@ export function buildCommandPaletteCommands(
       id: 'navigation.back',
       category: 'Navigation',
       label: 'Back',
-      shortcut: '⌘[',
+      shortcut: formatFixedShortcutKeys('⌘['),
       disabled: !canGoBack,
       run: actions.navigateBack,
     },
@@ -299,7 +300,7 @@ export function buildCommandPaletteCommands(
       id: 'navigation.forward',
       category: 'Navigation',
       label: 'Forward',
-      shortcut: '⌘]',
+      shortcut: formatFixedShortcutKeys('⌘]'),
       disabled: !canGoForward,
       run: actions.navigateForward,
     },
@@ -307,14 +308,14 @@ export function buildCommandPaletteCommands(
       id: 'terminal.toggle',
       category: 'Terminal',
       label: terminalOpen ? 'Hide Terminal' : 'Show Terminal',
-      shortcut: '⌃`',
+      shortcut: formatFixedShortcutKeys('⌃`'),
       run: actions.toggleTerminal,
     },
     {
       id: 'terminal.focus',
       category: 'Terminal',
       label: 'Focus Terminal',
-      shortcut: '⌥⌘T',
+      shortcut: formatFixedShortcutKeys('⌥⌘T'),
       run: actions.focusTerminal,
     },
     {
@@ -328,7 +329,7 @@ export function buildCommandPaletteCommands(
       id: 'preferences.toggleFocusMode',
       category: 'Preferences',
       label: settings.focusModeEnabled ? 'Disable Focus Mode' : 'Enable Focus Mode',
-      shortcut: '⌘⇧J',
+      shortcut: formatFixedShortcutKeys('⌘⇧J'),
       run: () =>
         actions.updateSettings({
           ...settings,
@@ -339,7 +340,7 @@ export function buildCommandPaletteCommands(
       id: 'preferences.toggleTypewriterMode',
       category: 'Preferences',
       label: settings.typewriterModeEnabled ? 'Disable Typewriter Mode' : 'Enable Typewriter Mode',
-      shortcut: '⌘⇧Y',
+      shortcut: formatFixedShortcutKeys('⌘⇧Y'),
       run: () =>
         actions.updateSettings({
           ...settings,
@@ -350,7 +351,7 @@ export function buildCommandPaletteCommands(
       id: 'preferences.toggleWordWrap',
       category: 'Preferences',
       label: settings.editorLineWrap ? 'Disable Word Wrap' : 'Enable Word Wrap',
-      shortcut: '⌥Z',
+      shortcut: formatFixedShortcutKeys('⌥Z'),
       run: () =>
         actions.updateSettings({
           ...settings,
@@ -400,7 +401,7 @@ export function buildCommandPaletteCommands(
         settings.tableViewMode === 'inline'
           ? 'Table View: Normal (wrap)'
           : 'Table View: Inline (no wrap, scroll)',
-      shortcut: '⌘⇧M',
+      shortcut: formatFixedShortcutKeys('⌘⇧M'),
       run: () =>
         actions.updateSettings({
           ...settings,
@@ -417,14 +418,14 @@ export function buildCommandPaletteCommands(
       id: 'app.settings',
       category: 'Preferences',
       label: 'Open Settings',
-      shortcut: '⌘,',
+      shortcut: formatFixedShortcutKeys('⌘,'),
       run: actions.openSettings,
     },
     {
       id: 'app.openKeymap',
       category: 'Preferences',
       label: 'Show Keyboard Shortcuts (keymap)',
-      shortcut: '⌘/',
+      shortcut: formatFixedShortcutKeys('⌘/'),
       run: actions.openKeymap,
     },
     {
@@ -502,5 +503,9 @@ export function buildCommandPaletteCommands(
       label: 'Import CSS Theme…',
       run: actions.importTheme,
     },
-  ];
+  ].map((command) =>
+    command.shortcut
+      ? { ...command, shortcut: formatFixedShortcutKeys(command.shortcut) }
+      : command,
+  );
 }
