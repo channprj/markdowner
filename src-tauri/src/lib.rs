@@ -2652,6 +2652,13 @@ pub fn run() {
                 build_document_window(app.handle(), &label, false).map_err(std::io::Error::other)?;
             }
             spawn_cli_wait_listener(app.handle().clone());
+            #[cfg(windows)]
+            {
+                let target = cli_launcher_executable_path();
+                if let Err(error) = windows_integration::install_cli_binary(&target) {
+                    eprintln!("Could not install the mdner CLI: {error}");
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

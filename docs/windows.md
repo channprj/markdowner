@@ -27,17 +27,17 @@ pnpm build
 pnpm tauri build
 ```
 
-`tauri build` writes an NSIS installer under `target/release/bundle/nsis/`. The week-based app version uses a minor number above 255, which Windows Installer rejects, so this branch ships NSIS rather than MSI.
+`tauri build` writes an NSIS installer under `target/release/bundle/nsis/`. The week-based app version uses a minor number above 255, which Windows Installer rejects, so this branch ships NSIS rather than MSI. The installer is per-user and uses the WebView2 download bootstrapper when the runtime is missing.
 
 The Windows bundle uses the native title bar. The in-app title bar still hosts the application menu.
 
 ## Terminal
 
-The built-in terminal uses ConPTY. In **Settings**, choose PowerShell, Command Prompt, or Git Bash. PowerShell is the default when the setting is empty.
+The built-in terminal uses ConPTY. In **Settings**, choose PowerShell, Command Prompt, or Git Bash. PowerShell is the default when the setting is empty. If Git Bash is selected but not installed, the terminal starts PowerShell.
 
 ## CLI and editor integration
 
-**Settings → CLI Binary (mdner)** installs:
+The first Windows launch installs `mdner` automatically. **Settings → CLI Binary (mdner)** can reinstall or remove it. The install writes:
 
 - `%LOCALAPPDATA%\Markdowner\bin\mdner.cmd` for Command Prompt and PowerShell
 - `%LOCALAPPDATA%\Markdowner\bin\mdner` for Git Bash

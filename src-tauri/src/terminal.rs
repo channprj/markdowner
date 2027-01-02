@@ -116,9 +116,7 @@ fn resolve_shell(requested: Option<&str>) -> String {
     {
         match requested.map(str::trim).filter(|value| !value.is_empty()) {
             Some("cmd") => env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string()),
-            Some("git-bash") => git_bash_path().unwrap_or_else(|| {
-                env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
-            }),
+            Some("git-bash") => git_bash_path().unwrap_or_else(powershell_path),
             Some("powershell") | None => powershell_path(),
             Some(other) => other.to_string(),
         }
@@ -413,5 +411,23 @@ mod tests {
         let missing = "/tmp/markdowner-terminal-missing-directory-for-test";
         let error = resolve_terminal_cwd(Some(missing.to_string())).expect_err("missing path");
         assert!(error.contains("not a directory"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_default_shell_is_powershell() {
+        let shell = super::resolve_shell(None).to_ascii_lowercase();
+        assert!(shell.contains("powershell"), "{shell}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn missing_git_bash_falls_back_to_powershell() {
+        let shell = super::resolve_shell(Some("git-bash")).to_ascii_lowercase();
+        if super::git_bash_path().is_some() {
+            assert!(shell.contains("bash"), "{shell}");
+        } else {
+            assert!(shell.contains("powershell"), "{shell}");
+        }
     }
 }
