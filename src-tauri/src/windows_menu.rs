@@ -9,7 +9,7 @@ use std::sync::{
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_ESCAPE, VK_LMENU, VK_MENU, VK_RMENU,
@@ -89,6 +89,7 @@ fn menu_letter(vk: u16) -> Option<char> {
 pub fn install(app: &AppHandle) {
     let _ = APP.set(app.clone());
     hide_all_menus(app);
+    start_alt_poller();
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {
@@ -172,39 +173,38 @@ fn key_down(vk: u16) -> bool {
 
 fn start_alt_poller() {
     std::thread::spawn(|| {
-        let mut tracker = AltMenuTracker::default();
+        let mut alt_down = false;
+        let mut chord = false;
         loop {
             if markdowner_is_foreground() {
-                let alt = key_down(VK_MENU) || key_down(VK_LMENU) || key_down(VK_RMENU);
-                let menu_visible = APP
-                    .get()
-                    .and_then(focused_window)
-                    .and_then(|window| window.is_menu_visible().ok())
-                    .unwrap_or(false);
-                if alt && !tracker.alt_down {
-                    let _ = tracker.on_key_down(VK_MENU, menu_visible);
-                } else if alt && tracker.alt_down {
-                    for vk in 0x08u16..=0xFE {
-                        if !is_alt(vk) && key_down(vk) {
-                            let action = tracker.on_key_down(vk, menu_visible);
-                            if action != AltMenuAction::None {
-                                dispatch_action(action);
+                let left_alt = key_down(VK_LMENU) || (key_down(VK_MENU) && !key_down(VK_RMENU));
+                let blocked = key_down(VK_RMENU) || key_down(0x11);
+                if left_alt && !alt_down {
+                    alt_down = true;
+                    chord = blocked;
+                } else if left_alt && alt_down {
+                    if blocked {
+                        chord = true;
+                    } else {
+                        for vk in 0x08u16..=0xFE {
+                            if vk != VK_MENU && vk != VK_LMENU && vk != VK_RMENU && key_down(vk) {
+                                chord = true;
+                                break;
                             }
-                            break;
                         }
                     }
-                } else if !alt && tracker.alt_down {
-                    let action = tracker.on_key_up(VK_MENU);
-                    if action != AltMenuAction::None {
-                        dispatch_action(action);
+                } else if !left_alt && alt_down {
+                    if !chord && !blocked {
+                        if let Some(app) = APP.get() {
+                            let _ = app.emit("markdowner://windows-alt-tap", ());
+                        }
                     }
+                    alt_down = false;
+                    chord = false;
                 }
-                if key_down(VK_ESCAPE) {
-                    let action = tracker.on_key_down(VK_ESCAPE, menu_visible);
-                    if action != AltMenuAction::None {
-                        dispatch_action(action);
-                    }
-                }
+            } else {
+                alt_down = false;
+                chord = false;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }

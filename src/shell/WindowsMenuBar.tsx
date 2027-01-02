@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 import { cn } from '@/lib/utils';
 import {
@@ -169,7 +170,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
 
     const applyToggle = () => {
       const now = Date.now();
-      if (now - lastToggleAtRef.current < 40) return;
+      if (now - lastToggleAtRef.current < 120) return;
       lastToggleAtRef.current = now;
       if (labelsVisibleRef.current) hideMenus();
       else showLabels('file');
@@ -304,10 +305,17 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
+    let unlisten: (() => void) | undefined;
+    void listen('markdowner://windows-alt-tap', () => {
+      applyToggle();
+    }).then((stop) => {
+      unlisten = stop;
+    }).catch(() => {});
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
+      unlisten?.();
     };
   }, [activeIndex, focusedId, menus, onAction, openMenu, submenuOpen]);
 

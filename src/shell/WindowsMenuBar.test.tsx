@@ -9,6 +9,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async () => () => {},
+}));
+
 const MODEL: WindowsMenuSection[] = [
   {
     id: 'file',
@@ -88,7 +92,7 @@ describe('WindowsMenuBar', () => {
     fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     expect(await screen.findByRole('button', { name: 'File' })).toBeInTheDocument();
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await new Promise((resolve) => setTimeout(resolve, 150));
     fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
     await waitFor(() => {
