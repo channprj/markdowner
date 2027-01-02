@@ -5,8 +5,9 @@
 
 use std::sync::{
     Mutex, OnceLock,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -22,6 +23,7 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 static HOOK: Mutex<isize> = Mutex::new(0);
 static ALT_DOWN: AtomicBool = AtomicBool::new(false);
 static ALT_CHORD: AtomicBool = AtomicBool::new(false);
+static LAST_TOGGLE_MS: AtomicU64 = AtomicU64::new(0);
 
 const SC_KEYMENU: usize = 0xF100;
 
@@ -90,7 +92,11 @@ fn menu_letter(vk: u16) -> Option<char> {
 pub fn install(app: &AppHandle) {
     let _ = APP.set(app.clone());
     hide_all_menus(app);
-    install_hook();
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.run_on_main_thread(install_hook);
+    } else {
+        install_hook();
+    }
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {
@@ -118,7 +124,19 @@ fn focused_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
         .or_else(|| app.get_webview_window("main"))
 }
 
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
 fn toggle_focused_menu(app: &AppHandle) {
+    let now = now_ms();
+    let previous = LAST_TOGGLE_MS.swap(now, Ordering::SeqCst);
+    if now.saturating_sub(previous) < 400 {
+        return;
+    }
     let Some(window) = focused_window(app) else {
         return;
     };
