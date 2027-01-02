@@ -186,7 +186,8 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
         return;
       }
       if (step.action.type === 'open') {
-        const section = menus.find((item) => item.accessKey === step.action.letter);
+        const letter = step.action.letter;
+        const section = menus.find((item) => item.accessKey === letter);
         if (section) {
           event.preventDefault();
           openMenuById(section.id);
