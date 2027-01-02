@@ -1669,6 +1669,12 @@ fn dispatch_app_menu_command(app: AppHandle, command: String) -> Result<(), Stri
     Ok(())
 }
 
+#[cfg(windows)]
+#[tauri::command]
+fn read_clipboard_text() -> Result<String, String> {
+    windows_integration::read_clipboard_text()
+}
+
 fn menu_command_from_id(id: &str) -> Option<String> {
     if id.starts_with(MENU_COMMAND_OPEN_RECENT_DOCUMENT_PREFIX) {
         return Some(id.to_string());
@@ -2986,6 +2992,8 @@ pub fn run() {
             windows_app_menu_model,
             #[cfg(windows)]
             dispatch_app_menu_command,
+            #[cfg(windows)]
+            read_clipboard_text,
             terminal::terminal_start,
             terminal::terminal_write,
             terminal::terminal_resize,

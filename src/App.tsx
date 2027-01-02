@@ -696,6 +696,8 @@ export default function App() {
     column: 1,
   });
   const sourceEditorViewRef = useRef<EditorView | null>(null);
+  const sourceSelectionRef = useRef<EditorView['state']['selection'] | null>(null);
+  const wysiwygSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const sourceEditorContainerRef = useRef<HTMLDivElement | null>(null);
   const terminalPanelRef = useRef<TerminalPanelHandle | null>(null);
   const splitSourceScrollRef = useRef<HTMLDivElement | null>(null);
@@ -7120,7 +7122,67 @@ export default function App() {
             <WindowsMenuBar
               refreshKey={`${snapshot.activeDocumentPath ?? ''}:${snapshot.recentDocuments.join('|')}:${snapshot.theme.kind}:${themeMode}:${snapshot.rootDir ?? ''}:${snapshot.mode}`}
               themeMode={themeMode}
+              onBeforeOpen={() => {
+                wysiwygSelectionRef.current = editor?.state.selection ?? null;
+                sourceSelectionRef.current = sourceEditorViewRef.current?.state.selection ?? null;
+              }}
               onAction={(id) => {
+                const restoreEditor = () => {
+                  if (currentMode === 'Editor' || currentMode === 'SplitView') {
+                    const view = sourceEditorViewRef.current;
+                    const selection = sourceSelectionRef.current;
+                    if (view && selection) {
+                      view.dispatch({ selection });
+                      view.focus();
+                    }
+                  }
+                  if (currentMode !== 'Editor' && editor && wysiwygSelectionRef.current) {
+                    editor.commands.setTextSelection({
+                      from: wysiwygSelectionRef.current.from,
+                      to: wysiwygSelectionRef.current.to,
+                    });
+                    editor.commands.focus();
+                  }
+                };
+                if (id.startsWith('windows-edit:')) {
+                  restoreEditor();
+                  if (id === 'windows-edit:paste') {
+                    void (async () => {
+                      let text = '';
+                      try {
+                        text = await navigator.clipboard.readText();
+                      } catch {
+                        text = await invoke<string>('read_clipboard_text').catch(() => '');
+                      }
+                      if (!text) {
+                        text = await invoke<string>('read_clipboard_text').catch(() => '');
+                      }
+                      restoreEditor();
+                      if (currentMode === 'Editor' || currentMode === 'SplitView') {
+                        const view = sourceEditorViewRef.current;
+                        if (view && text) {
+                          const { from, to } = view.state.selection.main;
+                          view.dispatch({
+                            changes: { from, to, insert: text },
+                            selection: { anchor: from + text.length },
+                          });
+                        }
+                      } else if (editor && text) {
+                        editor.commands.insertContent(text);
+                      }
+                    })();
+                    return;
+                  }
+                  const command = id.slice('windows-edit:'.length);
+                  if (command === 'select-all') {
+                    if (currentMode === 'Editor') sourceEditorViewRef.current?.dispatch({ selection: { anchor: 0, head: sourceEditorViewRef.current.state.doc.length } });
+                    else editor?.commands.selectAll();
+                    return;
+                  }
+                  document.execCommand(command === 'select-all' ? 'selectAll' : command);
+                  return;
+                }
+                restoreEditor();
                 if (id === 'windows-action:import-theme') void handleImportTheme();
                 if (id === 'windows-action:export-html') openDocumentExport('html');
                 if (id === 'windows-action:export-pdf') openDocumentExport('pdf');

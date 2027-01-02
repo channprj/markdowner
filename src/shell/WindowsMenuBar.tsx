@@ -29,6 +29,7 @@ interface WindowsMenuBarProps {
   refreshKey: string;
   themeMode: 'manual' | 'system';
   onAction: (id: string) => void;
+  onBeforeOpen?: () => void;
 }
 
 const EDIT_COMMANDS: Record<string, string> = {
@@ -78,7 +79,7 @@ function AccessLabel({
   );
 }
 
-export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuBarProps) {
+export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }: WindowsMenuBarProps) {
   const [sections, setSections] = useState<WindowsMenuSection[]>([]);
   const [labelsVisible, setLabelsVisible] = useState(false);
   const [focusedId, setFocusedId] = useState('file');
@@ -87,6 +88,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
   const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const machineRef = useRef<AltMenuMachine>(createAltMenuMachine());
+  const altFallbackRef = useRef<number | null>(null);
   const labelsVisibleRef = useRef(false);
   const openIdRef = useRef<string | null>(null);
 
@@ -118,6 +120,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
   };
 
   const showLabels = (menuId = 'file') => {
+    onBeforeOpen?.();
     setLabelsVisible(true);
     setFocusedId(menuId);
     setOpenId(null);
@@ -125,6 +128,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
   };
 
   const openMenuById = (menuId: string) => {
+    onBeforeOpen?.();
     setLabelsVisible(true);
     setFocusedId(menuId);
     setOpenId(menuId);
@@ -136,13 +140,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
     if (!entry.enabled || !entry.id || entry.kind === 'submenu' || entry.kind === 'separator') {
       return;
     }
-    const edit = EDIT_COMMANDS[entry.id];
-    if (edit) {
-      document.execCommand(edit);
-      hideMenus();
-      return;
-    }
-    if (entry.id.startsWith('windows-action:')) {
+    if (EDIT_COMMANDS[entry.id] || entry.id.startsWith('windows-action:')) {
       onAction(entry.id);
       hideMenus();
       return;
@@ -166,7 +164,25 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
       }
     };
 
+    const applyToggle = () => {
+      if (labelsVisibleRef.current) hideMenus();
+      else showLabels('file');
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Alt' && event.code !== 'AltRight' && event.location !== 2 && !event.ctrlKey) {
+        if (altFallbackRef.current !== null) window.clearTimeout(altFallbackRef.current);
+        altFallbackRef.current = window.setTimeout(() => {
+          altFallbackRef.current = null;
+          if (machineRef.current.altDown && !machineRef.current.chord && !machineRef.current.blocked) {
+            machineRef.current = createAltMenuMachine();
+            applyToggle();
+          }
+        }, 400);
+      } else if (event.key !== 'Alt' && altFallbackRef.current !== null) {
+        window.clearTimeout(altFallbackRef.current);
+        altFallbackRef.current = null;
+      }
       const step = reduceAltMenu(machineRef.current, {
         type: 'keydown',
         key: event.key,
@@ -181,8 +197,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
 
       if (step.action.type === 'toggle') {
         event.preventDefault();
-        if (labelsVisibleRef.current) hideMenus();
-        else showLabels('file');
+        applyToggle();
         return;
       }
       if (step.action.type === 'open') {
@@ -277,6 +292,10 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
+      if (altFallbackRef.current !== null) {
+        window.clearTimeout(altFallbackRef.current);
+        altFallbackRef.current = null;
+      }
       const step = reduceAltMenu(machineRef.current, {
         type: 'keyup',
         key: event.key,
@@ -289,8 +308,7 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction }: WindowsMenuB
       });
       machineRef.current = step.machine;
       if (step.action.type === 'toggle') {
-        if (labelsVisibleRef.current) hideMenus();
-        else showLabels('file');
+        applyToggle();
       }
     };
 

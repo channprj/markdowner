@@ -77,6 +77,24 @@ describe('WindowsMenuBar', () => {
     expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
   });
 
+  it('hides the menu labels when Alt is tapped again', async () => {
+    invokeMock.mockResolvedValue(MODEL);
+    render(<WindowsMenuBar refreshKey="1" themeMode="manual" onAction={() => {}} />);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('windows_app_menu_model');
+    });
+
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    expect(await screen.findByRole('button', { name: 'File' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    fireEvent.keyUp(window, { key: 'Alt', code: 'AltLeft', location: 1 });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'File' })).toBeNull();
+    });
+  });
+
   it('opens File with Alt+F and runs the highlighted command with Enter', async () => {
     invokeMock.mockImplementation(async (command: string) => {
       if (command === 'windows_app_menu_model') return MODEL;

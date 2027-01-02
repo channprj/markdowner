@@ -469,6 +469,38 @@ fn broadcast_environment_change() {
     }
 }
 
+pub fn read_clipboard_text() -> Result<String, String> {
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, OpenClipboard,
+    };
+    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+    const CF_UNICODETEXT: u32 = 13;
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err("Could not open the clipboard".into());
+        }
+        let handle = GetClipboardData(CF_UNICODETEXT);
+        if handle.is_null() {
+            CloseClipboard();
+            return Ok(String::new());
+        }
+        let locked = GlobalLock(handle) as *const u16;
+        if locked.is_null() {
+            CloseClipboard();
+            return Err("Could not read the clipboard".into());
+        }
+        let mut len = 0usize;
+        while *locked.add(len) != 0 {
+            len += 1;
+        }
+        let text = String::from_utf16_lossy(std::slice::from_raw_parts(locked, len));
+        GlobalUnlock(handle);
+        CloseClipboard();
+        Ok(text)
+    }
+}
+
 pub fn find_edge_executable() -> Option<PathBuf> {
     let candidates = [
         env::var_os("PROGRAMFILES(X86)").map(|root| {
