@@ -151,9 +151,12 @@ export function WindowsMenuBar({ refreshKey, themeMode, onAction, onBeforeOpen }
 
   useEffect(() => {
     if (!labelsVisible) return;
-    rootRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-windows-menu="${focusedId}"]`)
-      ?.focus();
+    // Keep DOM focus in the editor. Focusing a menu button makes WebView2
+    // drop the next Alt keyup, so a second Alt tap cannot hide the labels.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && rootRef.current?.contains(active)) {
+      active.blur();
+    }
   }, [focusedId, labelsVisible, openId]);
 
   useEffect(() => {
