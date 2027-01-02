@@ -2982,7 +2982,9 @@ pub fn run() {
             windows_menu::open_windows_menu,
             #[cfg(windows)]
             windows_menu::windows_menu_visible,
+            #[cfg(windows)]
             windows_app_menu_model,
+            #[cfg(windows)]
             dispatch_app_menu_command,
             terminal::terminal_start,
             terminal::terminal_write,
