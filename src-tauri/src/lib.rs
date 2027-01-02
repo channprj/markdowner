@@ -2814,6 +2814,8 @@ pub fn run() {
                 app_handle
                     .state::<local_agents::LocalAgentState>()
                     .begin_shutdown();
+                #[cfg(windows)]
+                windows_menu::shutdown();
             }
             // A fresh `mdner …` launch execs the bundle binary directly rather
             // than going through LaunchServices, so the OS hands focus back to

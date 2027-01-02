@@ -3,10 +3,25 @@
 
 #![cfg(windows)]
 
+use std::sync::{
+    Mutex, OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
+
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
-use windows_sys::Win32::Foundation::{HWND, LPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LMENU, VK_MENU, VK_RMENU};
-use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_SYSCOMMAND};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CallNextHookEx, DrawMenuBar, PostMessageW, SetWindowPos, SetWindowsHookExW, UnhookWindowsHookEx,
+    HC_ACTION, HHOOK, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD,
+    WM_SYSCOMMAND,
+};
+
+static APP: OnceLock<AppHandle> = OnceLock::new();
+static HOOK: Mutex<isize> = Mutex::new(0);
+static ALT_DOWN: AtomicBool = AtomicBool::new(false);
+static ALT_CHORD: AtomicBool = AtomicBool::new(false);
 
 const SC_KEYMENU: usize = 0xF100;
 
@@ -73,7 +88,9 @@ fn menu_letter(vk: u16) -> Option<char> {
 }
 
 pub fn install(app: &AppHandle) {
+    let _ = APP.set(app.clone());
     hide_all_menus(app);
+    install_hook();
 }
 
 pub fn hide_all_menus<R: Runtime>(app: &AppHandle<R>) {
@@ -110,6 +127,7 @@ fn toggle_focused_menu(app: &AppHandle) {
         return;
     }
     let _ = window.show_menu();
+    redraw_menu_bar(&window);
 }
 
 fn open_focused_menu(app: &AppHandle, letter: char) {
@@ -117,7 +135,100 @@ fn open_focused_menu(app: &AppHandle, letter: char) {
         return;
     };
     let _ = window.show_menu();
+    redraw_menu_bar(&window);
     post_menu_key(&window, letter as usize);
+}
+
+fn redraw_menu_bar<R: Runtime>(window: &WebviewWindow<R>) {
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe {
+            DrawMenuBar(hwnd.0 as HWND);
+            SetWindowPos(
+                hwnd.0 as HWND,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            );
+        }
+    }
+}
+
+fn install_hook() {
+    let mut hook = HOOK.lock().expect("windows menu hook mutex");
+    if *hook != 0 {
+        return;
+    }
+    let handle = unsafe {
+        SetWindowsHookExW(
+            WH_KEYBOARD,
+            Some(keyboard_proc),
+            std::ptr::null_mut(),
+            GetCurrentThreadId(),
+        )
+    };
+    *hook = handle as isize;
+}
+
+fn dispatch_action(action: AltMenuAction) {
+    let Some(app) = APP.get().cloned() else {
+        return;
+    };
+    std::thread::spawn(move || match action {
+        AltMenuAction::None => {}
+        AltMenuAction::HideBar => hide_focused_menu(&app),
+        AltMenuAction::ToggleBar => toggle_focused_menu(&app),
+        AltMenuAction::OpenMenu(letter) => open_focused_menu(&app, letter),
+    });
+}
+
+unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 {
+        let vk = wparam as u16;
+        let key_up = (lparam as u32 & 0x8000_0000) != 0;
+        let menu_visible = APP
+            .get()
+            .and_then(focused_window)
+            .and_then(|window| window.is_menu_visible().ok())
+            .unwrap_or(false);
+        let mut tracker = AltMenuTracker {
+            alt_down: ALT_DOWN.load(Ordering::SeqCst),
+            chord: ALT_CHORD.load(Ordering::SeqCst),
+        };
+        let action = if key_up {
+            tracker.on_key_up(vk)
+        } else {
+            tracker.on_key_down(vk, menu_visible)
+        };
+        ALT_DOWN.store(tracker.alt_down, Ordering::SeqCst);
+        ALT_CHORD.store(tracker.chord, Ordering::SeqCst);
+        if action != AltMenuAction::None {
+            dispatch_action(action);
+        }
+    }
+    unsafe {
+        CallNextHookEx(
+            HOOK.lock()
+                .map(|hook| *hook as HHOOK)
+                .unwrap_or(std::ptr::null_mut()),
+            code,
+            wparam,
+            lparam,
+        )
+    }
+}
+
+pub fn shutdown() {
+    if let Ok(mut hook) = HOOK.lock()
+        && *hook != 0
+    {
+        unsafe {
+            UnhookWindowsHookEx(*hook as HHOOK);
+        }
+        *hook = 0;
+    }
 }
 
 fn post_menu_key<R: Runtime>(window: &WebviewWindow<R>, key: usize) {
